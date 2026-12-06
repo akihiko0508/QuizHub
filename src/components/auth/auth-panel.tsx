@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { BrandMark } from "@/components/brand-mark";
+import { HistoryNavigationControls } from "@/components/history-navigation-controls";
 
 type AuthPanelProps = {
   children: ReactNode;
@@ -21,9 +22,11 @@ export function AuthPanel({
         <Link aria-label="QuizHub — beranda" className="auth-brand" href="/">
           <BrandMark />
         </Link>
-        <Link className="auth-home-link" href="/">
-          Kembali ke beranda <span aria-hidden="true">↗</span>
-        </Link>
+        <HistoryNavigationControls
+          fallbackHref="/"
+          homeHref="/"
+          homeLabel="Beranda"
+        />
       </header>
 
       <section aria-labelledby="auth-title" className="auth-card">

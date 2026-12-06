@@ -1,5 +1,7 @@
 "use client";
 
+
+import { LocalizedContent } from "@/lib/app-preferences";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
@@ -262,7 +264,7 @@ export function AuthForm({
   }
 
   return (
-    <div className="auth-form-wrap">
+    <LocalizedContent>{<div className="auth-form-wrap">
       {notice && (
         <p
           aria-live="polite"
@@ -381,11 +383,11 @@ export function AuthForm({
           </>
         ) : isForgot || isReset ? (
           <>
-            Ingat kata sandi? <Link href="/login">Kembali masuk</Link>
+            Ingat kata sandi? <Link href="/login">Masuk</Link>
           </>
         ) : null}
       </p>
-    </div>
+    </div>}</LocalizedContent>
   );
 }
 
@@ -404,7 +406,7 @@ function getSubmitLabel(mode: AuthFormMode) {
 
 function GoogleIcon() {
   return (
-    <svg aria-hidden="true" className="auth-google-icon" viewBox="0 0 24 24">
+    <LocalizedContent>{<svg aria-hidden="true" className="auth-google-icon" viewBox="0 0 24 24">
       <path
         d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92a5.06 5.06 0 0 1-2.2 3.32v2.77h3.57c2.08-1.92 3.27-4.74 3.27-8.1Z"
         fill="#4285F4"
@@ -421,6 +423,6 @@ function GoogleIcon() {
         d="M12 5.36c1.62 0 3.08.56 4.23 1.67l3.17-3.17C17.45 2.09 14.97 1 12 1a11 11 0 0 0-9.85 6.05l3.69 2.84C6.71 7.29 9.14 5.36 12 5.36Z"
         fill="#EA4335"
       />
-    </svg>
+    </svg>}</LocalizedContent>
   );
 }

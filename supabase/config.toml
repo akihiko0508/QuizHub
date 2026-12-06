@@ -1,0 +1,14 @@
+
+project_id = "quizhub"
+
+[functions.join-classroom]
+verify_jwt = true
+
+[functions.analyze-classroom-results]
+verify_jwt = true
+
+[functions.generate-manual-quiz-questions]
+verify_jwt = true
+
+[functions.generate-puzzle-illustration]
+verify_jwt = true

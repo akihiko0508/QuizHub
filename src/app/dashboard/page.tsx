@@ -4,9 +4,11 @@ import { redirect } from "next/navigation";
 import Link from "next/link";
 import { AuthLoading } from "@/components/auth/auth-loading";
 import { BrandMark } from "@/components/brand-mark";
+import { DashboardNavigation } from "@/components/dashboard-navigation";
+import { QuizMenu } from "@/components/quiz-menu";
+import { signOutAction } from "@/app/auth/actions";
 import { requireAuthenticatedClaims } from "@/lib/auth/guards";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
-import { signOutAction } from "@/app/auth/actions";
 
 function metadataName(value: unknown) {
   if (!value || typeof value !== "object") {
@@ -57,9 +59,14 @@ async function DashboardContent() {
   return (
     <main className="dashboard-page">
       <header className="dashboard-header">
-        <Link aria-label="QuizHub — beranda" className="auth-brand" href="/">
+        <Link aria-label="QuizHub — beranda" className="auth-brand" href="/dashboard">
           <BrandMark />
         </Link>
+        <DashboardNavigation
+          active="independent"
+          hideBackButton
+          hideHomeButton
+        />
         <form action={signOutAction}>
           <button className="dashboard-logout" type="submit">
             Keluar <span aria-hidden="true">↗</span>
@@ -70,18 +77,13 @@ async function DashboardContent() {
       <section aria-labelledby="dashboard-title" className="dashboard-content">
         <p className="auth-eyebrow">
           <span aria-hidden="true" />
-          RUANG BELAJARMU
+          BELAJAR MANDIRI
         </p>
-        <h1 id="dashboard-title">
-          Halo, <span>{displayName}</span>.
-        </h1>
+        <h1 id="dashboard-title">Belajar Mandiri</h1>
+        <p className="dashboard-welcome">Halo, {displayName}.</p>
         <p className="dashboard-email">{email}</p>
-        <div className="dashboard-placeholder">
-          <span aria-hidden="true" className="dashboard-placeholder-icon">
-            ✳
-          </span>
-          <h2>Selamat datang di QuizHub.</h2>
-          <p>Ruang belajarmu siap untuk langkah berikutnya.</p>
+        <div className="dashboard-sections">
+          <QuizMenu />
         </div>
       </section>
     </main>
