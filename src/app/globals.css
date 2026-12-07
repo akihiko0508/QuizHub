@@ -1393,10 +1393,6 @@ a:focus-visible {
   background: #e8f7bd;
 }
 
-.arcade-char-btn.is-selected {
-  background: #e8f7bd;
-}
-
 .arcade-char-btn {
   min-height: 270px;
   flex-direction: column;

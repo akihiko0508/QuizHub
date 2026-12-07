@@ -4,7 +4,6 @@
 import { LocalizedContent } from "@/lib/app-preferences";
 import { useCallback, useEffect, useRef, useState, useMemo } from "react";
 import type { FormEvent } from "react";
-import * as THREE from "three";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import {
   fileToBase64,
@@ -20,9 +19,10 @@ import {
   type ArcadeAttemptResult,
 } from "@/lib/arcade-quiz-result";
 import {
-  createArcadeAnswerGate,
-  createArcadeTextSprite,
-} from "@/lib/arcade-runner-visuals";
+  ArcadeRunnerGameplay,
+  type ArcadeRunnerOption,
+  type ArcadeRunnerQuestion,
+} from "@/components/arcade-runner-gameplay";
 import { useRegisterHistoryBack } from "@/components/history-navigation-provider";
 
 type QuizSummary = { id: string; title: string; question_count: number };
@@ -91,27 +91,8 @@ function hasQuestionDraftContent(question: QuestionDraft) {
   );
 }
 
-function disposeSceneObject(object: THREE.Object3D) {
-  object.traverse((child) => {
-    if (child instanceof THREE.Mesh) {
-      child.geometry.dispose();
-      const materials = Array.isArray(child.material)
-        ? child.material
-        : [child.material];
-      materials.forEach((material) => {
-        material.dispose();
-        if ("map" in material && material.map) material.map.dispose();
-      });
-    } else if (child instanceof THREE.Sprite) {
-      child.material.map?.dispose();
-      child.material.dispose();
-    }
-  });
-}
-
 export function ArcadeQuizRunner() {
   const supabase = useMemo(() => createSupabaseBrowserClient(), []);
-  const mountRef = useRef<HTMLDivElement>(null);
   const [phase, setPhase] = useState<Phase>("select");
   const [quizzes, setQuizzes] = useState<QuizSummary[]>([]);
   const [loadingQuizzes, setLoadingQuizzes] = useState(true);
@@ -152,36 +133,12 @@ export function ArcadeQuizRunner() {
   const [muted, setMuted] = useState(false);
   const [slow, setSlow] = useState(false);
   const [paused, setPaused] = useState(false);
-  const [answerFeedback, setAnswerFeedback] = useState<"correct" | "wrong" | null>(null);
 
-  const sceneRef = useRef<THREE.Scene | null>(null);
-  const rendererRef = useRef<THREE.WebGLRenderer | null>(null);
-  const cameraRef = useRef<THREE.PerspectiveCamera | null>(null);
-  const playerRef = useRef<THREE.Group | null>(null);
-  const laneRef = useRef(0);
-  const targetLaneRef = useRef(0);
-  const gatesRef = useRef<THREE.Group[]>([]);
-  const particleBurstsRef = useRef<THREE.Group[]>([]);
-  const rafRef = useRef<number>(0);
-  const clockRef = useRef(new THREE.Clock());
-  const audioCtxRef = useRef<AudioContext | null>(null);
   const sourceFileInput = useRef<HTMLInputElement>(null);
   const attemptAnswersRef = useRef<Record<string, string>>({});
   const attemptIdRef = useRef<string | null>(null);
   const selectedQuizIdRef = useRef<string | null>(null);
   const saveRequestInFlight = useRef(false);
-  const stateRef = useRef({ phase: "playing", qIndex: 0, score: 0, correct: 0, wrong: 0, slow: false, paused: false, muted: false });
-
-  useEffect(() => {
-    stateRef.current.phase = phase;
-    stateRef.current.qIndex = qIndex;
-    stateRef.current.score = score;
-    stateRef.current.correct = correct;
-    stateRef.current.wrong = wrong;
-    stateRef.current.slow = slow;
-    stateRef.current.paused = paused;
-    stateRef.current.muted = muted;
-  }, [phase, qIndex, score, correct, wrong, slow, paused, muted]);
 
   const submitArcadeAttempt = useCallback(async () => {
     if (saveRequestInFlight.current) return;
@@ -236,6 +193,23 @@ export function ArcadeQuizRunner() {
     }
   }, [character, supabase]);
 
+  const handleRunnerAnswer = useCallback(
+    (question: ArcadeRunnerQuestion, option: ArcadeRunnerOption) => {
+      attemptAnswersRef.current[question.id] = option.id;
+      setSelectedOptionIds((current) => ({
+        ...current,
+        [question.id]: option.id,
+      }));
+      if (option.correct === true) {
+        setScore((current) => current + 100);
+        setCorrect((current) => current + 1);
+      } else if (option.correct === false) {
+        setWrong((current) => current + 1);
+      }
+    },
+    [],
+  );
+
   const handlePhaseBack = useCallback(() => {
     if (phase === "character") {
       setPhase("select");
@@ -282,37 +256,6 @@ export function ArcadeQuizRunner() {
 
   useRegisterHistoryBack(handlePhaseBack, phase !== "select");
 
-  const beep = useCallback((freq: number, dur: number, type: OscillatorType = "square") => {
-    if (muted) return;
-    if (!audioCtxRef.current) audioCtxRef.current = new AudioContext();
-    const ctx = audioCtxRef.current;
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc.type = type;
-    osc.frequency.value = freq;
-    gain.gain.value = 0.15;
-    osc.connect(gain).connect(ctx.destination);
-    osc.start();
-    gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + dur);
-    osc.stop(ctx.currentTime + dur);
-  }, [muted]);
-
-  const spawnGate = useCallback((scene: THREE.Scene, q: Question, questionIndex: number) => {
-    if (!q) return;
-    const opts = [...q.options];
-    const correctLeft = Math.random() < 0.5;
-    const correctText = opts.find((o) => o.correct)?.text ?? opts[0].text;
-    const wrongText = opts.find((o) => !o.correct)?.text ?? opts[1].text;
-    const leftText = correctLeft ? correctText : wrongText;
-    const rightText = correctLeft ? wrongText : correctText;
-
-    const group = createArcadeAnswerGate(leftText, rightText);
-    group.userData = { correctLeft, hit: false, questionIndex };
-    group.position.z = -68;
-    scene.add(group);
-    gatesRef.current.push(group);
-  }, []);
-
   // load quizzes
   useEffect(() => {
     let active = true;
@@ -351,342 +294,6 @@ export function ArcadeQuizRunner() {
       active = false;
     };
   }, [supabase]);
-
-  // init three.js
-  useEffect(() => {
-    if (phase !== "playing" && phase !== "intro") return;
-    const mount = mountRef.current;
-    if (!mount) return;
-
-    const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x87ceeb);
-    scene.fog = new THREE.Fog(0x87ceeb, 20, 80);
-    const camera = new THREE.PerspectiveCamera(60, mount.clientWidth / mount.clientHeight, 0.1, 200);
-    camera.position.set(0, 3, 6);
-    camera.lookAt(0, 1, -10);
-
-    const renderer = new THREE.WebGLRenderer({ antialias: true });
-    renderer.setSize(mount.clientWidth, mount.clientHeight);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-    mount.appendChild(renderer.domElement);
-
-    const amb = new THREE.AmbientLight(0xffffff, 0.6);
-    scene.add(amb);
-    const dir = new THREE.DirectionalLight(0xffffff, 0.8);
-    dir.position.set(5, 10, 5);
-    scene.add(dir);
-
-    const groundGeo = new THREE.PlaneGeometry(10, 200);
-    const groundMat = new THREE.MeshStandardMaterial({ color: 0x444444 });
-    const ground = new THREE.Mesh(groundGeo, groundMat);
-    ground.rotation.x = -Math.PI / 2;
-    ground.position.set(0, 0, -90);
-    scene.add(ground);
-
-    const divGeo = new THREE.PlaneGeometry(0.16, 200);
-    const divMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
-    const divider = new THREE.Mesh(divGeo, divMat);
-    divider.rotation.x = -Math.PI / 2;
-    divider.position.set(0, 0.01, -90);
-    scene.add(divider);
-
-    const roadMarkers: THREE.Mesh[] = [];
-    const markerMaterial = new THREE.MeshBasicMaterial({ color: 0xffffff });
-    for (let index = 0; index < 28; index += 1) {
-      const marker = new THREE.Mesh(
-        new THREE.BoxGeometry(0.14, 0.025, 2.4),
-        markerMaterial,
-      );
-      marker.position.set(0, 0.025, -4 - index * 4.5);
-      scene.add(marker);
-      roadMarkers.push(marker);
-    }
-
-    for (let i = 0; i < 40; i++) {
-      const h = 3 + Math.random() * 6;
-      const geo = new THREE.BoxGeometry(2, h, 2);
-      const mat = new THREE.MeshStandardMaterial({ color: new THREE.Color().setHSL(Math.random() * 0.1 + 0.6, 0.3, 0.5) });
-      const m = new THREE.Mesh(geo, mat);
-      const side = i % 2 === 0 ? -7 : 7;
-      m.position.set(side + (Math.random() - 0.5), h / 2, -i * 5);
-      scene.add(m);
-    }
-
-    const player = new THREE.Group();
-    const bodyMaterial = new THREE.MeshStandardMaterial({ color: 0x6154e8 });
-    const body = new THREE.Mesh(new THREE.BoxGeometry(0.6, 1.2, 0.4), bodyMaterial);
-    body.position.y = 0.6;
-    player.add(body);
-    const headGroup = new THREE.Group();
-    headGroup.position.y = 1.5;
-    const head = new THREE.Mesh(
-      new THREE.SphereGeometry(0.3, 12, 10),
-      new THREE.MeshStandardMaterial({ color: 0xffd9b3 }),
-    );
-    headGroup.add(head);
-    const hairMaterial = new THREE.MeshStandardMaterial({
-      color: character === "male" ? 0x493024 : 0x38251f,
-    });
-    const hairCap = new THREE.Mesh(
-      new THREE.SphereGeometry(0.32, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.6),
-      hairMaterial,
-    );
-    hairCap.position.y = 0.025;
-    headGroup.add(hairCap);
-    if (character === "male") {
-      const fringe = new THREE.Mesh(
-        new THREE.BoxGeometry(0.36, 0.09, 0.1),
-        hairMaterial,
-      );
-      fringe.position.set(0, 0.11, 0.27);
-      headGroup.add(fringe);
-    } else {
-      [-1, 1].forEach((side) => {
-        const lock = new THREE.Mesh(
-          new THREE.BoxGeometry(0.14, 0.56, 0.18),
-          hairMaterial,
-        );
-        lock.position.set(side * 0.24, -0.19, -0.035);
-        headGroup.add(lock);
-      });
-    }
-    player.add(headGroup);
-
-    const createArm = (side: -1 | 1) => {
-      const pivot = new THREE.Group();
-      pivot.position.set(side * 0.34, 1.12, 0);
-      const arm = new THREE.Mesh(
-        new THREE.BoxGeometry(0.18, 0.62, 0.24),
-        bodyMaterial,
-      );
-      arm.position.y = -0.29;
-      pivot.add(arm);
-      player.add(pivot);
-      return pivot;
-    };
-    const leftArmPivot = createArm(-1);
-    const rightArmPivot = createArm(1);
-    player.userData = { headGroup, leftArmPivot, rightArmPivot };
-    player.position.set(0, 0, 0);
-    scene.add(player);
-
-    sceneRef.current = scene;
-    rendererRef.current = renderer;
-    cameraRef.current = camera;
-    playerRef.current = player;
-
-    gatesRef.current = [];
-    particleBurstsRef.current = [];
-    spawnGate(
-      scene,
-      questions[stateRef.current.qIndex],
-      stateRef.current.qIndex,
-    );
-
-    const handleResize = () => {
-      if (!mount) return;
-      camera.aspect = mount.clientWidth / mount.clientHeight;
-      camera.updateProjectionMatrix();
-      renderer.setSize(mount.clientWidth, mount.clientHeight);
-    };
-    window.addEventListener("resize", handleResize);
-
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "ArrowLeft" || e.key === "a" || e.key === "A") { targetLaneRef.current = -2.4; e.preventDefault(); }
-      if (e.key === "ArrowRight" || e.key === "d" || e.key === "D") { targetLaneRef.current = 2.4; e.preventDefault(); }
-      if (e.key === "Escape") setPaused((p) => !p);
-    };
-    window.addEventListener("keydown", onKey);
-
-    let touchStartX = 0;
-    const onTouchStart = (e: TouchEvent) => { touchStartX = e.touches[0].clientX; };
-    const onTouchEnd = (e: TouchEvent) => {
-      const dx = e.changedTouches[0].clientX - touchStartX;
-      if (Math.abs(dx) > 30) {
-        targetLaneRef.current = dx < 0 ? -0.5 : 0.5;
-      }
-    };
-    mount.addEventListener("touchstart", onTouchStart);
-    mount.addEventListener("touchend", onTouchEnd);
-
-    clockRef.current.start();
-
-    const loop = () => {
-      rafRef.current = requestAnimationFrame(loop);
-      const st = stateRef.current;
-      if (st.paused || st.phase !== "playing") { renderer.render(scene, camera); return; }
-      const dt = Math.min(clockRef.current.getDelta(), 0.05);
-      const speed = st.slow ? 4 : 8;
-      const elapsed = clockRef.current.elapsedTime;
-
-      const gates = gatesRef.current;
-      gates.forEach((g) => { g.position.z += speed * dt; });
-      roadMarkers.forEach((marker) => {
-        marker.position.z += speed * dt;
-        if (marker.position.z > 3) marker.position.z -= 126;
-      });
-
-      particleBurstsRef.current = particleBurstsRef.current.filter((burst) => {
-        if (elapsed >= burst.userData.expiresAt) {
-          scene.remove(burst);
-          disposeSceneObject(burst);
-          return false;
-        }
-        burst.children.forEach((particle) => {
-          const velocity = particle.userData.velocity as THREE.Vector3;
-          particle.position.addScaledVector(velocity, dt);
-          velocity.y -= 4.5 * dt;
-          particle.rotation.x += dt * 5;
-          particle.rotation.y += dt * 7;
-        });
-        return true;
-      });
-
-      laneRef.current += (targetLaneRef.current - laneRef.current) * 0.15;
-      if (player) player.position.x = laneRef.current;
-      const baseTilt = -laneRef.current * 0.12;
-      const leftArmPivot = player.userData.leftArmPivot as THREE.Group;
-      const rightArmPivot = player.userData.rightArmPivot as THREE.Group;
-      const headGroup = player.userData.headGroup as THREE.Group;
-      const reactionTime =
-        elapsed - (player.userData.reactionStartedAt ?? elapsed);
-      if (elapsed < (player.userData.reactionUntil ?? 0)) {
-        if (player.userData.reaction === "correct") {
-          player.rotation.z = baseTilt + Math.sin(reactionTime * 18) * 0.08;
-          player.rotation.x = -0.12;
-          player.position.y = Math.abs(Math.sin(reactionTime * 16)) * 0.58;
-          leftArmPivot.rotation.z = -1.55;
-          rightArmPivot.rotation.z = 1.55;
-          headGroup.rotation.x = -0.08;
-        } else {
-          player.rotation.z = baseTilt + 0.38 + Math.sin(reactionTime * 18) * 0.08;
-          player.rotation.x = 0.28;
-          player.position.y = -0.04 + Math.abs(Math.sin(reactionTime * 12)) * 0.04;
-          leftArmPivot.rotation.z = 0.7;
-          rightArmPivot.rotation.z = -0.7;
-          headGroup.rotation.x = 0.3;
-        }
-      } else {
-        player.rotation.z = baseTilt;
-        player.rotation.x = 0;
-        player.position.y = Math.abs(Math.sin(elapsed * 10)) * 0.1;
-        leftArmPivot.rotation.z = Math.sin(elapsed * 10) * 0.08;
-        rightArmPivot.rotation.z = -Math.sin(elapsed * 10) * 0.08;
-        headGroup.rotation.x = 0;
-      }
-
-      gates.forEach((g) => {
-        if (g.position.z > -1 && g.position.z < 1 && !g.userData.hit) {
-          g.userData.hit = true;
-          const chosenLeft = player.position.x < 0;
-          const correctLeft = g.userData.correctLeft as boolean;
-          const hitCorrect = chosenLeft === correctLeft;
-          const answeredQuestion =
-            questions[g.userData.questionIndex as number];
-          const selectedOption = answeredQuestion?.options.find(
-            (option) => option.correct === hitCorrect,
-          );
-          if (answeredQuestion && selectedOption) {
-            attemptAnswersRef.current[answeredQuestion.id] =
-              selectedOption.id;
-            setSelectedOptionIds((current) => ({
-              ...current,
-              [answeredQuestion.id]: selectedOption.id,
-            }));
-          }
-          const feedback = hitCorrect ? "correct" : "wrong";
-          player.userData.reaction = feedback;
-          player.userData.reactionStartedAt = elapsed;
-          player.userData.reactionUntil = elapsed + 0.65;
-          setAnswerFeedback(feedback);
-          window.setTimeout(() => setAnswerFeedback(null), 650);
-          const burst = new THREE.Group();
-          burst.position.set(player.position.x, 1.4, player.position.z);
-          burst.userData.expiresAt = elapsed + 0.65;
-          for (let index = 0; index < 14; index += 1) {
-            const particle = new THREE.Mesh(
-              new THREE.BoxGeometry(0.12, 0.12, 0.12),
-              new THREE.MeshBasicMaterial({
-                color: hitCorrect ? 0x86efac : 0xfca5a5,
-              }),
-            );
-            particle.userData.velocity = new THREE.Vector3(
-              (Math.random() - 0.5) * 5,
-              Math.random() * 5 + 1,
-              (Math.random() - 0.5) * 2,
-            );
-            burst.add(particle);
-          }
-          scene.add(burst);
-          particleBurstsRef.current.push(burst);
-
-          g.children.forEach((child) => {
-            if (!(child instanceof THREE.Mesh)) return;
-            const isCorrectGate = (child.position.x < 0) === correctLeft;
-            (child.material as THREE.MeshStandardMaterial).color.set(
-              hitCorrect || isCorrectGate ? 0x22c55e : 0xef4444,
-            );
-          });
-
-          if (hitCorrect) {
-            beep(880, 0.15, "triangle");
-            const txt = createArcadeTextSprite("+100 BENAR!");
-            txt.position.set(player.position.x, 2, 0);
-            scene.add(txt);
-            window.setTimeout(() => {
-              scene.remove(txt);
-              disposeSceneObject(txt);
-            }, 1000);
-            setScore((s) => s + 100);
-            setCorrect((c) => c + 1);
-          } else {
-            beep(220, 0.2, "sawtooth");
-            const txt = createArcadeTextSprite("SALAH!");
-            txt.position.set(player.position.x, 2, 0);
-            scene.add(txt);
-            window.setTimeout(() => {
-              scene.remove(txt);
-              disposeSceneObject(txt);
-            }, 1000);
-            setWrong((w) => w + 1);
-          }
-          const next = (g.userData.questionIndex as number) + 1;
-          if (next >= questions.length) {
-            window.setTimeout(() => void submitArcadeAttempt(), 700);
-          } else {
-            setQIndex(next);
-            spawnGate(scene, questions[next], next);
-          }
-          window.setTimeout(() => {
-            scene.remove(g);
-            gatesRef.current = gatesRef.current.filter((gate) => gate !== g);
-            disposeSceneObject(g);
-          }, 650);
-        }
-      });
-
-      renderer.render(scene, camera);
-    };
-    loop();
-
-    return () => {
-      cancelAnimationFrame(rafRef.current);
-      window.removeEventListener("resize", handleResize);
-      window.removeEventListener("keydown", onKey);
-      mount.removeEventListener("touchstart", onTouchStart);
-      mount.removeEventListener("touchend", onTouchEnd);
-      disposeSceneObject(scene);
-      renderer.dispose();
-      if (mount.contains(renderer.domElement)) mount.removeChild(renderer.domElement);
-    };
-  }, [
-    phase,
-    questions,
-    beep,
-    spawnGate,
-    character,
-    submitArcadeAttempt,
-  ]);
 
   async function loadQuizQuestions(quizId: string): Promise<number> {
     const { data, error } = await supabase.rpc("get_arcade_quiz_questions", {
@@ -1319,6 +926,8 @@ export function ArcadeQuizRunner() {
             setScore(0);
             setCorrect(0);
             setWrong(0);
+            setPaused(false);
+            setSlow(false);
             setPhase("playing");
           }}
           type="button"
@@ -1387,31 +996,25 @@ export function ArcadeQuizRunner() {
     );
   }
 
-  const q = questions[qIndex];
   return (
-    <LocalizedContent>{<div className="arcade-game-wrap">
-      <div ref={mountRef} className="arcade-canvas" />
-      {answerFeedback && (
-        <div
-          aria-hidden="true"
-          className={`arcade-screen-flash arcade-screen-flash-${answerFeedback}`}
-        />
-      )}
-      <div className="arcade-hud">
-        <div className="arcade-qbanner">{q?.prompt ?? ""}</div>
-        <div className="arcade-hud-tools">
-          <div className="arcade-hud-row">
-            <span>Soal {qIndex + 1} / {questions.length}</span>
-            <span>Skor {score}</span>
-            <span>✓{correct} ✗{wrong}</span>
-          </div>
-          <div className="arcade-hud-btns">
-            <button onClick={() => setPaused((p) => !p)}>{paused ? "Lanjut" : "Pause"}</button>
-            <button onClick={() => setSlow((s) => !s)}>{slow ? "Normal" : "Slow"}</button>
-            <button onClick={() => setMuted((m) => !m)}>{muted ? "Unmute" : "Mute"}</button>
-          </div>
-        </div>
-      </div>
-    </div>}</LocalizedContent>
+    <LocalizedContent>
+      <ArcadeRunnerGameplay
+        character={character}
+        correct={correct}
+        muted={muted}
+        onAnswer={handleRunnerAnswer}
+        onComplete={() => void submitArcadeAttempt()}
+        onQuestionIndexChange={setQIndex}
+        onToggleMute={() => setMuted((current) => !current)}
+        onTogglePause={() => setPaused((current) => !current)}
+        onToggleSlow={() => setSlow((current) => !current)}
+        paused={paused}
+        questionIndex={qIndex}
+        questions={questions}
+        score={score}
+        slow={slow}
+        wrong={wrong}
+      />
+    </LocalizedContent>
   );
 }

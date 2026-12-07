@@ -119,8 +119,9 @@ mode based on the existing multiple-choice questions and attempt system.
 The runner uses keyboard arrows or A/D on desktop and swipe on phones. The
 character automatically runs; the player chooses a lane before reaching each
 answer gate. Hyper Runner has no countdown and continues after both correct
-and incorrect answers. Classroom shares Arcade's 3D scene, answer gates,
-character preview, and gameplay HUD while keeping its own attempt and scoring
+and incorrect answers. Classroom and individual Arcade now use the same
+gameplay component for the 3D scene, answer gates, character, controls, feedback,
+and HUD. Classroom still records answers and scores through its own attempt
 callbacks.
 Each Hyper Runner question uses exactly two answer choices so the gate labels
 remain large and readable on phones. Classroom and individual Hyper Runner
