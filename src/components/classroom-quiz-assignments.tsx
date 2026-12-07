@@ -322,6 +322,7 @@ export function ClassroomQuizAssignments({
           ? startError.message
           : "Sesi quiz belum dapat dimulai.",
       );
+    } finally {
       setBusy(false);
     }
   }
