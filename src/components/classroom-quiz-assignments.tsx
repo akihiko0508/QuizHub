@@ -362,7 +362,7 @@ export function ClassroomQuizAssignments({
             className="classroom-create-quiz-link"
             href={`/dashboard/classroom/${encodeURIComponent(classroomId)}/quiz-hyper-runner`}
           >
-            + Buat Hyper Runner khusus Classroom
+            + Buat Arcade Quiz khusus Classroom
           </Link>
           <select
             id={`quiz-assignment-${classroomId}`}
@@ -379,7 +379,7 @@ export function ClassroomQuizAssignments({
                     {quiz.quiz_type === "puzzle"
                       ? `[Puzzle] ${quiz.title}`
                       : quiz.quiz_type === "hyper_runner"
-                        ? `[Hyper Runner] ${quiz.title}`
+                        ? `[Arcade Quiz] ${quiz.title}`
                         : `[Pilihan ganda] ${quiz.title}`}
                   </option>
                 ))}
@@ -392,7 +392,7 @@ export function ClassroomQuizAssignments({
                     {quiz.quiz_type === "puzzle"
                       ? `[Puzzle] ${quiz.title}`
                       : quiz.quiz_type === "hyper_runner"
-                        ? `[Hyper Runner] ${quiz.title}`
+                        ? `[Arcade Quiz] ${quiz.title}`
                         : `[Pilihan ganda] ${quiz.title}`}
                   </option>
                 ))}

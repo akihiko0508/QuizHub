@@ -84,7 +84,7 @@ export function HyperRunnerQuiz({
     return (
       <LocalizedContent>
         <p className="classroom-empty">
-          Soal Hyper Runner harus memiliki tepat dua pilihan jawaban.
+          Soal Arcade Quiz harus memiliki tepat dua pilihan jawaban.
         </p>
       </LocalizedContent>
     );

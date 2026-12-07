@@ -35,6 +35,7 @@ type QuestionDraft = {
   correctChoice: "left" | "right";
 };
 type GenerationFeedback = { kind: "success" | "error"; text: string };
+const ARCADE_ANSWER_MAX_LENGTH = 40;
 
 type Phase =
   | "select"
@@ -387,7 +388,10 @@ export function ArcadeQuizRunner() {
         const correctOption = question.options.find(
           (option) => option.isCorrect,
         );
-        if (!correctOption || correctOption.text.length > 60) {
+        if (
+          !correctOption ||
+          correctOption.text.length > ARCADE_ANSWER_MAX_LENGTH
+        ) {
           throw new Error(
             "Jawaban benar hasil AI terlalu panjang untuk gate Arcade. Coba generate lagi dengan materi yang lebih ringkas.",
           );
@@ -395,7 +399,7 @@ export function ArcadeQuizRunner() {
         const incorrectOptions = question.options.filter(
           (option) =>
             !option.isCorrect &&
-            option.text.length <= 60 &&
+            option.text.length <= ARCADE_ANSWER_MAX_LENGTH &&
             option.text.trim() !== correctOption?.text.trim(),
         );
         if (incorrectOptions.length === 0) {
@@ -555,7 +559,7 @@ export function ArcadeQuizRunner() {
         </div>
         <p className="arcade-writing-note">
           Arcade melatih kecepatan berpikir. Buat pertanyaan langsung dan
-          pilihan jawaban singkat: maksimal 140 karakter untuk soal dan 60
+          pilihan jawaban singkat: maksimal 140 karakter untuk soal dan 40
           karakter untuk tiap pilihan.
         </p>
 
@@ -695,9 +699,9 @@ export function ArcadeQuizRunner() {
                 return (
                   <div className="arcade-answer-editor" key={side}>
                     <label className="arcade-form-field">
-                      Pilihan {side === "left" ? "kiri" : "kanan"} (maks. 60 karakter)
+                      Pilihan {side === "left" ? "kiri" : "kanan"} (maks. {ARCADE_ANSWER_MAX_LENGTH} karakter)
                       <input
-                        maxLength={60}
+                        maxLength={ARCADE_ANSWER_MAX_LENGTH}
                         onChange={(event) =>
                           setQuestionDrafts((current) =>
                             current.map((item) =>
@@ -711,7 +715,7 @@ export function ArcadeQuizRunner() {
                         value={question[textKey]}
                       />
                       <span className="arcade-char-count">
-                        {question[textKey].length}/60
+                        {question[textKey].length}/{ARCADE_ANSWER_MAX_LENGTH}
                       </span>
                     </label>
                     <label className="arcade-correct-choice">

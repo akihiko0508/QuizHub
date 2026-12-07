@@ -43,9 +43,9 @@ async function ClassroomHyperRunnerBuilderContent({
       >
         <p className="auth-eyebrow">
           <span aria-hidden="true" />
-          HYPER RUNNER KHUSUS CLASSROOM
+          ARCADE QUIZ KHUSUS CLASSROOM
         </p>
-        <h1 id="classroom-hyper-runner-title">Buat Hyper Runner untuk kelas</h1>
+        <h1 id="classroom-hyper-runner-title">Buat Arcade Quiz untuk kelas</h1>
         <p className="quiz-feature-intro">
           Quiz ini hanya tersedia untuk Classroom ini dan tidak masuk ke koleksi Belajar Mandiri.
         </p>

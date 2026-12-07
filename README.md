@@ -115,7 +115,9 @@ Belajar Mandiri and can only be assigned to its originating Classroom.
 ### Hyper Runner Quiz
 
 Hyper Runner is available in Belajar Mandiri and Classroom as another quiz
-mode based on the existing multiple-choice questions and attempt system.
+mode based on the existing multiple-choice questions and attempt system. In
+Classroom, this mode is labeled **Arcade Quiz**; its internal quiz type remains
+`hyper_runner`.
 The runner uses keyboard arrows or A/D on desktop and swipe on phones. The
 character automatically runs; the player chooses a lane before reaching each
 answer gate. Hyper Runner has no countdown and continues after both correct
@@ -138,7 +140,7 @@ sent to Gemini for processing and is not stored in QuizHub. Arcade does not
 read from or write to the multiple-choice, Hyper Runner, Puzzle, or Classroom
 quiz banks. Each Arcade quiz contains one to 50 questions, exactly two choices
 per question, and one correct choice. Arcade AI drafts are constrained to
-questions up to 140 characters and answer choices up to 60 characters. Its bank uses
+questions up to 140 characters and answer choices up to 40 characters. Its bank uses
 `supabase/migrations/20261206190000_create_arcade_quiz_bank.sql`. This migration
 has been applied to the current Supabase project; apply it to any other project
 before using the Arcade bank there. Answer gates provide a larger text surface

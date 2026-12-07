@@ -73,7 +73,7 @@ const translations: Record<string, string> = {
     "Choose a JPG, PNG, or WebP file.",
   "Kembali ke halaman sebelumnya": "Go back to the previous page",
   "Beranda": "Home",
-  "+ Buat Hyper Runner khusus Classroom": "+ Create a Classroom Hyper Runner",
+  "+ Buat Arcade Quiz khusus Classroom": "+ Create a Classroom Arcade Quiz",
   "+ Buat quiz baru khusus Classroom": "+ Create a new Classroom quiz",
   "+ Buat quiz Puzzle khusus Classroom": "+ Create a Classroom Puzzle Quiz",
   "+ Tambah kartu": "+ Add card",
@@ -92,8 +92,8 @@ const translations: Record<string, string> = {
   "Analisis menggunakan soal, jawaban yang kamu pilih, kunci jawaban, dan skor. Data nama serta akun tidak dikirim ke Google Gemini.":
     "The analysis uses the questions, your answers, the answer key, and your score. Your name and account details are not sent to Google Gemini.",
   "Anggota classroom": "Class members",
-  "Arcade melatih kecepatan berpikir. Buat pertanyaan langsung dan pilihan jawaban singkat: maksimal 140 karakter untuk soal dan 60 karakter untuk tiap pilihan.":
-    "Arcade trains quick thinking. Keep questions and answers concise: up to 140 characters per question and 60 characters per answer.",
+  "Arcade melatih kecepatan berpikir. Buat pertanyaan langsung dan pilihan jawaban singkat: maksimal 140 karakter untuk soal dan 40 karakter untuk tiap pilihan.":
+    "Arcade trains quick thinking. Keep questions and answers concise: up to 140 characters per question and 40 characters per answer.",
   "Arcade Quiz menggunakan dua gerbang jawaban. Pilih quiz yang setiap soalnya memiliki tepat dua pilihan.":
     "Arcade Quiz uses two answer gates. Choose a quiz where every question has exactly two choices.",
   "Attempt masih aktif": "Attempt in progress",
@@ -295,7 +295,7 @@ const translations: Record<string, string> = {
   "Rata-rata kelas": "Class average",
   "Rekomendasi ini hanya untuk kenyamanan bermain; tidak membatasi jenis materi yang dapat kamu gunakan.":
     "This recommendation is for gameplay comfort only; it does not limit the material you can use.",
-  "REKOMENDASI SOAL HYPER RUNNER": "HYPER RUNNER QUESTION SUGGESTIONS",
+  "REKOMENDASI SOAL ARCADE QUIZ": "ARCADE QUIZ QUESTION SUGGESTIONS",
   "RINGKASAN BELAJAR": "STUDY SUMMARY",
   "Ringkasan sesi": "Session summary",
   "RUANG BELAJARMU": "YOUR CLASSROOM",
@@ -398,6 +398,8 @@ const translations: Record<string, string> = {
   "Hasil pengerjaan belum dapat dimuat.": "The quiz result could not be loaded.",
   "Hyper Runner hanya mendukung maksimal dua pilihan jawaban per soal. Hapus pilihan berlebih sebelum menyimpan.":
     "Hyper Runner supports at most two answer choices per question. Remove extra choices before saving.",
+  "Arcade Quiz hanya mendukung maksimal dua pilihan jawaban per soal. Hapus pilihan berlebih sebelum menyimpan.":
+    "Arcade Quiz supports at most two answer choices per question. Remove extra choices before saving.",
   "ID pengerjaan atau quiz tidak ditemukan.":
     "The attempt or quiz ID could not be found.",
   "Informasi keanggotaan classroom tidak dapat dimuat.":
@@ -520,7 +522,7 @@ const translations: Record<string, string> = {
   "· Benar": "· Correct",
   "· Jawaban benar:": "· Correct answer:",
   "· Karakter:": "· Character:",
-  "(maks. 60 karakter)": "(max. 60 characters)",
+  "(maks. 40 karakter)": "(max. 40 characters)",
   "(opsional)": "(optional)",
   "% akurasi": "% accuracy",
   "% dikuasai": "% mastered",
@@ -543,7 +545,7 @@ const translations: Record<string, string> = {
   "benar": "correct",
   "BUAT DARI MATERI": "GENERATE FROM MATERIAL",
   "BUAT DARI MATERI ARCADE": "GENERATE ARCADE QUESTIONS",
-  "Buat Hyper Runner untuk kelas": "Create a Hyper Runner for this class",
+  "Buat Arcade Quiz untuk kelas": "Create an Arcade Quiz for this class",
   "Buat kuis lari pilihan ganda yang menyenangkan dan mudah dibaca pada handphone.":
     "Create a fun running quiz with answer choices that are easy to read on mobile.",
   "Buat quiz Puzzle": "Create a Puzzle Quiz",
@@ -560,8 +562,10 @@ const translations: Record<string, string> = {
   "Hasil akan muncul di sini setelah kamu menyelesaikan quiz.":
     "Your results will appear here after you complete a quiz.",
   "hasil selesai": "completed results",
-  "HYPER RUNNER KHUSUS CLASSROOM": "CLASSROOM-ONLY HYPER RUNNER",
+  "ARCADE QUIZ KHUSUS CLASSROOM": "CLASSROOM-ONLY ARCADE QUIZ",
   "Hyper Runner Quiz": "Hyper Runner Quiz",
+  "Quiz Arcade Quiz khusus Classroom berhasil disimpan.":
+    "Classroom-only Arcade Quiz saved successfully.",
   "Istirahat sebentar": "Take a short break",
   "jawaban terpilih": "answer selected",
   "KARTU": "CARDS",
@@ -645,7 +649,7 @@ const translations: Record<string, string> = {
   "Progres menuju gerbang": "Progress to the gate",
   "Puzzle ilustrasi": "Puzzle illustration",
   "QuizHub — beranda": "QuizHub — home",
-  "Rekomendasi soal Hyper Runner": "Hyper Runner question suggestions",
+  "Rekomendasi soal Arcade Quiz": "Arcade Quiz question suggestions",
   "Ringkasan kelas": "Class summary",
   "Ringkasan pemahaman saat ini": "Current understanding summary",
   "Ringkasan progres quiz": "Quiz progress summary",
@@ -693,6 +697,10 @@ const translations: Record<string, string> = {
   "Generate soal": "Generate questions",
   "Gunakan soal singkat dan pilihan jawaban ringkas untuk pengalaman Hyper Runner yang lebih mudah dibaca.":
     "Use short questions and concise answer choices for a more readable Hyper Runner experience.",
+  "Gunakan soal singkat dan pilihan jawaban ringkas untuk pengalaman Arcade Quiz yang lebih mudah dibaca.":
+    "Use short questions and concise answer choices for a more readable Arcade Quiz experience.",
+  "Soal Arcade Quiz harus memiliki tepat dua pilihan jawaban.":
+    "Arcade Quiz questions must have exactly two answer choices.",
   "HYPER RUNNER": "HYPER RUNNER",
   "Jawaban benar!": "Correct answer!",
   "Jawaban salah": "Wrong answer",
@@ -760,6 +768,8 @@ export function translateText(text: string, locale: AppLocale) {
 
 function translateDynamicText(text: string) {
   const patterns: Array<[RegExp, (match: RegExpMatchArray) => string]> = [
+    [/^\[(Arcade Quiz|Hyper Runner|Puzzle|Pilihan ganda)\] (.+)$/, ([, category, title]) =>
+      `[${category === "Pilihan ganda" ? "Multiple choice" : category}] ${title}`],
     [/^Karakter (laki-laki|perempuan)$/, ([, character]) =>
       `Character ${character === "laki-laki" ? "male" : "female"}`],
     [/^Permainan Hyper Runner - (.+)$/, ([, title]) =>

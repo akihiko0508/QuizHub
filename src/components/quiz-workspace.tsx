@@ -126,6 +126,7 @@ export function QuizWorkspace({
   mode?: QuizMode;
 }) {
   const supabase = useMemo(() => createSupabaseBrowserClient(), []);
+  const runnerDisplayName = classroomId ? "Arcade Quiz" : "Hyper Runner";
   const sourceFileInput = useRef<HTMLInputElement>(null);
   const [quizzes, setQuizzes] = useState<QuizSummary[]>([]);
   const [title, setTitle] = useState("");
@@ -628,7 +629,7 @@ export function QuizWorkspace({
     ) {
       setFeedback({
         kind: "error",
-        text: "Hyper Runner hanya mendukung maksimal dua pilihan jawaban per soal. Hapus pilihan berlebih sebelum menyimpan.",
+        text: `${runnerDisplayName} hanya mendukung maksimal dua pilihan jawaban per soal. Hapus pilihan berlebih sebelum menyimpan.`,
       });
       return;
     }
@@ -768,7 +769,7 @@ export function QuizWorkspace({
       setFeedback({
         kind: "success",
         text: classroomId
-          ? `Quiz ${mode === "puzzle" ? "Puzzle" : mode === "hyper_runner" ? "Hyper Runner" : "pilihan ganda"} khusus Classroom berhasil disimpan.${cleanupWarning ? ` Ilustrasi lama belum dapat dibersihkan: ${cleanupWarning}` : ""}`
+          ? `Quiz ${mode === "puzzle" ? "Puzzle" : mode === "hyper_runner" ? runnerDisplayName : "pilihan ganda"} khusus Classroom berhasil disimpan.${cleanupWarning ? ` Ilustrasi lama belum dapat dibersihkan: ${cleanupWarning}` : ""}`
           : wasEditing
             ? `Perubahan quiz berhasil disimpan.${cleanupWarning ? ` Ilustrasi lama belum dapat dibersihkan: ${cleanupWarning}` : ""}`
             : `Quiz berhasil disimpan.${cleanupWarning ? ` Ilustrasi lama belum dapat dibersihkan: ${cleanupWarning}` : ""}`,
@@ -825,7 +826,9 @@ export function QuizWorkspace({
                 {mode === "puzzle"
                   ? "PUZZLE"
                   : mode === "hyper_runner"
-                    ? "HYPER RUNNER"
+                    ? classroomId
+                      ? "ARCADE QUIZ"
+                      : "HYPER RUNNER"
                     : "PILIHAN GANDA"}
               </p>
             )}
@@ -840,7 +843,9 @@ export function QuizWorkspace({
               {mode === "puzzle"
                 ? "Tulis soal dan pilih jawabannya. Teks soal otomatis menjadi gambar puzzle tanpa AI."
                 : mode === "hyper_runner"
-                  ? "Gunakan soal singkat dan pilihan jawaban ringkas untuk pengalaman Hyper Runner yang lebih mudah dibaca."
+                  ? classroomId
+                    ? "Gunakan soal singkat dan pilihan jawaban ringkas untuk pengalaman Arcade Quiz yang lebih mudah dibaca."
+                    : "Gunakan soal singkat dan pilihan jawaban ringkas untuk pengalaman Hyper Runner yang lebih mudah dibaca."
                   : "Susun soal dan tandai satu jawaban benar untuk setiap soal."}
             </p>
           </div>
@@ -865,8 +870,15 @@ export function QuizWorkspace({
         )}
 
         {mode === "hyper_runner" && (
-          <aside aria-label="Rekomendasi soal Hyper Runner" className="puzzle-authoring-guide">
-            <p className="classroom-panel-label">REKOMENDASI SOAL HYPER RUNNER</p>
+          <aside
+            aria-label={classroomId ? "Rekomendasi soal Arcade Quiz" : "Rekomendasi soal Hyper Runner"}
+            className="puzzle-authoring-guide"
+          >
+            <p className="classroom-panel-label">
+              {classroomId
+                ? "REKOMENDASI SOAL ARCADE QUIZ"
+                : "REKOMENDASI SOAL HYPER RUNNER"}
+            </p>
             <ol>
               <li>Gunakan pertanyaan yang singkat dan dapat dibaca sekilas.</li>
               <li>Batasi pilihan jawaban agar tetap jelas pada gerbang lintasan.</li>
