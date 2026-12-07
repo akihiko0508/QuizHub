@@ -125,10 +125,12 @@ and incorrect answers. Classroom and individual Arcade now use the same
 gameplay component for the 3D scene, answer gates, character, controls, feedback,
 and HUD. Classroom still records answers and scores through its own attempt
 callbacks.
-Each Hyper Runner question uses exactly two answer choices so the gate labels
-remain large and readable on phones. Classroom and individual Hyper Runner
-gates use taller, wider panels and wrap the full answer text across multiple
-lines instead of truncating it.
+Each question uses exactly two answer choices so the gate labels remain large
+and readable on phones. Classroom Arcade Quiz and individual Hyper Runner gates
+use taller, wider panels and wrap the full answer text across multiple
+lines instead of truncating it. The Classroom Arcade Quiz editor limits each
+answer choice to 40 characters and shows a live character count, matching the
+individual Arcade answer editor.
 
 ### Arcade Quiz
 

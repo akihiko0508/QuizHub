@@ -400,6 +400,8 @@ const translations: Record<string, string> = {
     "Hyper Runner supports at most two answer choices per question. Remove extra choices before saving.",
   "Arcade Quiz hanya mendukung maksimal dua pilihan jawaban per soal. Hapus pilihan berlebih sebelum menyimpan.":
     "Arcade Quiz supports at most two answer choices per question. Remove extra choices before saving.",
+  "Pilihan jawaban Arcade Quiz maksimal 40 karakter. Perpendek jawaban sebelum menyimpan.":
+    "Arcade Quiz answers are limited to 40 characters. Shorten the answers before saving.",
   "ID pengerjaan atau quiz tidak ditemukan.":
     "The attempt or quiz ID could not be found.",
   "Informasi keanggotaan classroom tidak dapat dimuat.":

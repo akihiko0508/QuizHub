@@ -24,6 +24,7 @@ import { QuizStartButton } from "@/components/quiz-start-button";
 
 type QuizMode = "multiple_choice" | "puzzle" | "hyper_runner";
 const PUZZLE_IMAGE_BUCKET = "puzzle-illustrations";
+const ARCADE_ANSWER_MAX_LENGTH = 40;
 
 type QuizSummary = {
   id: string;
@@ -127,6 +128,8 @@ export function QuizWorkspace({
 }) {
   const supabase = useMemo(() => createSupabaseBrowserClient(), []);
   const runnerDisplayName = classroomId ? "Arcade Quiz" : "Hyper Runner";
+  const limitRunnerAnswers =
+    mode === "hyper_runner" && Boolean(classroomId);
   const sourceFileInput = useRef<HTMLInputElement>(null);
   const [quizzes, setQuizzes] = useState<QuizSummary[]>([]);
   const [title, setTitle] = useState("");
@@ -624,6 +627,21 @@ export function QuizWorkspace({
   async function handleSaveQuiz(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (
+      limitRunnerAnswers &&
+      questions.some((question) =>
+        question.options.some(
+          (option) => option.text.length > ARCADE_ANSWER_MAX_LENGTH,
+        )
+      )
+    ) {
+      setFeedback({
+        kind: "error",
+        text: "Pilihan jawaban Arcade Quiz maksimal 40 karakter. Perpendek jawaban sebelum menyimpan.",
+      });
+      return;
+    }
+
+    if (
       mode === "hyper_runner" &&
       questions.some((question) => question.options.length > 2)
     ) {
@@ -1086,7 +1104,9 @@ export function QuizWorkspace({
                 <div className="quiz-options-heading">
                   <span>
                     {mode === "hyper_runner"
-                      ? "Pilihan jawaban (maks. 2)"
+                      ? limitRunnerAnswers
+                        ? `Pilihan jawaban (maks. 2; ${ARCADE_ANSWER_MAX_LENGTH} karakter per pilihan)`
+                        : "Pilihan jawaban (maks. 2)"
                       : "Pilihan jawaban"}
                   </span>
                   <span>Pilih jawaban yang benar</span>
@@ -1094,23 +1114,41 @@ export function QuizWorkspace({
                 <div className="quiz-option-list">
                   {question.options.map((option, optionIndex) => (
                     <div className="quiz-option-row" key={option.id}>
-                      <input
-                        aria-label={`Pilihan ${optionIndex + 1} untuk soal ${questionIndex + 1}`}
-                        maxLength={500}
-                        onChange={(event) =>
-                          updateQuestion(question.id, (current) => ({
-                            ...current,
-                            options: current.options.map((currentOption) =>
-                              currentOption.id === option.id
-                                ? { ...currentOption, text: event.target.value }
-                                : currentOption,
-                            ),
-                          }))
-                        }
-                        placeholder={`Pilihan ${optionIndex + 1}`}
-                        required
-                        value={option.text}
-                      />
+                      <div className="quiz-option-field">
+                        {limitRunnerAnswers && (
+                          <label htmlFor={`option-${question.id}-${option.id}`}>
+                            {`Pilihan ${optionIndex + 1}`}{" "}
+                            <span>(maks. {ARCADE_ANSWER_MAX_LENGTH} karakter)</span>
+                          </label>
+                        )}
+                        <input
+                          aria-label={`Pilihan ${optionIndex + 1} untuk soal ${questionIndex + 1}`}
+                          id={`option-${question.id}-${option.id}`}
+                          maxLength={
+                            limitRunnerAnswers
+                              ? ARCADE_ANSWER_MAX_LENGTH
+                              : 500
+                          }
+                          onChange={(event) =>
+                            updateQuestion(question.id, (current) => ({
+                              ...current,
+                              options: current.options.map((currentOption) =>
+                                currentOption.id === option.id
+                                  ? { ...currentOption, text: event.target.value }
+                                  : currentOption,
+                              ),
+                            }))
+                          }
+                          placeholder={`Pilihan ${optionIndex + 1}`}
+                          required
+                          value={option.text}
+                        />
+                        {limitRunnerAnswers && (
+                          <span className="arcade-char-count">
+                            {option.text.length}/{ARCADE_ANSWER_MAX_LENGTH}
+                          </span>
+                        )}
+                      </div>
                       <input
                         aria-label={`Tandai pilihan ${optionIndex + 1} sebagai jawaban benar`}
                         checked={option.isCorrect}
