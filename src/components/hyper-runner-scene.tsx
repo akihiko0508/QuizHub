@@ -11,8 +11,8 @@ type SceneOption = {
 
 function createTextTexture(text: string, selected: boolean) {
   const canvas = document.createElement("canvas");
-  canvas.width = 768;
-  canvas.height = 256;
+  canvas.width = 1024;
+  canvas.height = 768;
   const context = canvas.getContext("2d");
   if (!context) return null;
 
@@ -24,29 +24,71 @@ function createTextTexture(text: string, selected: boolean) {
   context.fillStyle = "#171717";
   context.textAlign = "center";
   context.textBaseline = "middle";
-  context.font = "900 72px Arial";
   context.lineJoin = "round";
   context.strokeStyle = "#fffefa";
-  context.lineWidth = 5;
+  const maxTextWidth = 900;
 
-  const words = text.trim().split(/\s+/);
-  const lines: string[] = [];
-  let line = "";
-  for (const word of words) {
-    const next = line ? `${line} ${word}` : word;
-    if (context.measureText(next).width > 680 && line) {
-      lines.push(line);
-      line = word;
-    } else {
-      line = next;
+  const wrapText = (fontSize: number) => {
+    context.font = `900 ${fontSize}px Arial`;
+    const words: string[] = [];
+
+    for (const word of text.trim().split(/\s+/)) {
+      if (context.measureText(word).width <= maxTextWidth) {
+        words.push(word);
+        continue;
+      }
+
+      let chunk = "";
+      for (const character of word) {
+        if (
+          context.measureText(chunk + character).width > maxTextWidth &&
+          chunk
+        ) {
+          words.push(chunk);
+          chunk = character;
+        } else {
+          chunk += character;
+        }
+      }
+      if (chunk) words.push(chunk);
     }
-  }
-  if (line) lines.push(line);
 
-  const startY = 160 - ((lines.length - 1) * 39);
-  lines.slice(0, 3).forEach((item, index) => {
-    context.strokeText(item, 384, startY + index * 78, 680);
-    context.fillText(item, 384, startY + index * 78, 680);
+    const lines: string[] = [];
+    let line = "";
+    for (const word of words) {
+      const next = line ? `${line} ${word}` : word;
+      if (context.measureText(next).width > maxTextWidth && line) {
+        lines.push(line);
+        line = word;
+      } else {
+        line = next;
+      }
+    }
+    if (line) lines.push(line);
+    return lines;
+  };
+
+  let fontSize = 72;
+  let lines = wrapText(fontSize);
+  let lineHeight = fontSize * 1.15;
+  const verticalPadding = 64;
+
+  while (
+    fontSize > 18 &&
+    lines.length * lineHeight > canvas.height - verticalPadding * 2
+  ) {
+    fontSize -= 2;
+    lines = wrapText(fontSize);
+    lineHeight = fontSize * 1.15;
+  }
+
+  const textBlockHeight = lines.length * lineHeight;
+  const firstLineY = (canvas.height - textBlockHeight) / 2 + lineHeight / 2;
+  context.lineWidth = Math.max(2, fontSize * 0.07);
+  lines.forEach((item, index) => {
+    const y = firstLineY + index * lineHeight;
+    context.strokeText(item, canvas.width / 2, y, maxTextWidth);
+    context.fillText(item, canvas.width / 2, y, maxTextWidth);
   });
 
   const texture = new THREE.CanvasTexture(canvas);
@@ -353,10 +395,10 @@ export function HyperRunnerScene({
         roughness: 0.58,
       });
       const panel = new THREE.Mesh(
-        new THREE.BoxGeometry(Math.max(1.35, laneWidth * 0.94), 2.25, 0.28),
+        new THREE.BoxGeometry(Math.max(1.35, laneWidth * 0.98), 3.2, 0.28),
         panelMaterial,
       );
-      panel.position.y = 2.15;
+      panel.position.y = 2;
       panel.castShadow = true;
       panel.receiveShadow = true;
       group.add(panel);
@@ -367,12 +409,12 @@ export function HyperRunnerScene({
       });
       [-1, 1].forEach((side) => {
         const post = new THREE.Mesh(
-          new THREE.BoxGeometry(0.12, 2.4, 0.12),
+          new THREE.BoxGeometry(0.12, 3.3, 0.12),
           postMaterial,
         );
         post.position.set(
-          side * Math.max(0.7, laneWidth * 0.44),
-          1.25,
+          side * Math.max(0.7, laneWidth * 0.46),
+          1.65,
           0,
         );
         post.castShadow = true;
@@ -383,8 +425,8 @@ export function HyperRunnerScene({
       if (texture) {
         const label = new THREE.Mesh(
           new THREE.PlaneGeometry(
-            Math.max(1.22, laneWidth * 0.88),
-            1.08,
+            Math.max(1.22, laneWidth * 0.94),
+            2.8,
           ),
           new THREE.MeshBasicMaterial({
             map: texture,
@@ -392,7 +434,7 @@ export function HyperRunnerScene({
             toneMapped: false,
           }),
         );
-        label.position.set(0, 2.15, 0.151);
+        label.position.set(0, 2, 0.151);
         group.add(label);
       }
 

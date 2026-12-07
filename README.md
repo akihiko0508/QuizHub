@@ -121,7 +121,9 @@ phones. The character automatically runs; the player chooses a lane before
 reaching each answer gate. Hyper Runner has no countdown and continues after
 both correct and incorrect answers.
 Each Hyper Runner question uses exactly two answer choices so the gate labels
-remain large and readable on phones.
+remain large and readable on phones. Classroom and individual Hyper Runner
+gates use taller, wider panels and wrap the full answer text across multiple
+lines instead of truncating it.
 
 ### Arcade Quiz
 
