@@ -136,7 +136,8 @@ per question, and one correct choice. Arcade AI drafts are constrained to
 questions up to 140 characters and answer choices up to 60 characters. Its bank uses
 `supabase/migrations/20261206190000_create_arcade_quiz_bank.sql`. This migration
 has been applied to the current Supabase project; apply it to any other project
-before using the Arcade bank there.
+before using the Arcade bank there. Answer gates provide a larger text surface
+and taller layout so longer choices wrap more readably, including on phones.
 
 The runner presents the next gate continuously after answer feedback. At normal
 speed, each gate approaches over about 8.5 seconds; Slow mode intentionally

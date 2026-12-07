@@ -332,8 +332,8 @@ export function ArcadeQuizRunner() {
 
   const makeTextSprite = useCallback((text: string): THREE.Sprite => {
     const canvas = document.createElement("canvas");
-    canvas.width = 1024;
-    canvas.height = 768;
+    canvas.width = 1200;
+    canvas.height = 1024;
     const ctx = canvas.getContext("2d")!;
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
@@ -345,14 +345,14 @@ export function ArcadeQuizRunner() {
       ctx.font = `bold ${fontSize}px Arial, sans-serif`;
       const words: string[] = [];
       for (const word of text.trim().split(/\s+/)) {
-        if (ctx.measureText(word).width <= 900) {
+        if (ctx.measureText(word).width <= 1080) {
           words.push(word);
           continue;
         }
 
         let chunk = "";
         for (const character of word) {
-          if (ctx.measureText(chunk + character).width > 900 && chunk) {
+          if (ctx.measureText(chunk + character).width > 1080 && chunk) {
             words.push(chunk);
             chunk = character;
           } else {
@@ -366,7 +366,7 @@ export function ArcadeQuizRunner() {
       let line = "";
       for (const word of words) {
         const candidate = line ? `${line} ${word}` : word;
-        if (ctx.measureText(candidate).width > 900 && line) {
+        if (ctx.measureText(candidate).width > 1080 && line) {
           lines.push(line);
           line = word;
         } else {
@@ -377,17 +377,17 @@ export function ArcadeQuizRunner() {
       return lines;
     };
 
-    let fontSize = 96;
+    let fontSize = 128;
     let lines = wrapText(fontSize);
-    let lineHeight = fontSize * 1.3;
-    const verticalPadding = 48;
+    let lineHeight = fontSize * 1.2;
+    const verticalPadding = 64;
     while (
       fontSize > 2 &&
       lines.length * lineHeight > canvas.height - verticalPadding * 2
     ) {
       fontSize -= 2;
       lines = wrapText(fontSize);
-      lineHeight = fontSize * 1.3;
+      lineHeight = fontSize * 1.2;
     }
 
     const textBlockHeight = lines.length * lineHeight;
@@ -395,8 +395,8 @@ export function ArcadeQuizRunner() {
     ctx.lineWidth = Math.max(2, fontSize * 0.14);
     lines.forEach((textLine, index) => {
       const y = firstLineY + index * lineHeight;
-      ctx.strokeText(textLine, canvas.width / 2, y, 920);
-      ctx.fillText(textLine, canvas.width / 2, y, 920);
+      ctx.strokeText(textLine, canvas.width / 2, y, 1120);
+      ctx.fillText(textLine, canvas.width / 2, y, 1120);
     });
 
     const tex = new THREE.CanvasTexture(canvas);
@@ -420,14 +420,14 @@ export function ArcadeQuizRunner() {
     group.position.z = -68;
 
     const makeBlock = (x: number, text: string) => {
-      const geo = new THREE.BoxGeometry(4.5, 4.8, 1.1);
+      const geo = new THREE.BoxGeometry(4.9, 6.2, 1.1);
       const mat = new THREE.MeshStandardMaterial({ color: 0x6154e8 });
       const mesh = new THREE.Mesh(geo, mat);
-      mesh.position.set(x, 2.4, 0);
+      mesh.position.set(x, 3.1, 0);
       group.add(mesh);
       const sprite = makeTextSprite(text);
-      sprite.position.set(x, 2.4, 0.62);
-      sprite.scale.set(4.4, 4.25, 1);
+      sprite.position.set(x, 3.1, 0.62);
+      sprite.scale.set(4.8, 5.8, 1);
       group.add(sprite);
     };
     makeBlock(-2.4, leftText);
