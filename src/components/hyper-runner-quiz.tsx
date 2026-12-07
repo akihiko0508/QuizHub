@@ -10,6 +10,7 @@ import {
   type PointerEvent as ReactPointerEvent,
 } from "react";
 import { HyperRunnerScene } from "@/components/hyper-runner-scene";
+import { ArcadeCharacterPreview } from "@/components/arcade-character-preview";
 
 type RunnerOption = {
   id: string;
@@ -35,38 +36,6 @@ function shuffleOptions(options: RunnerOption[]) {
   return shuffled;
 }
 
-function Character({
-  character,
-  lane,
-  feedback,
-}: {
-  character: "male" | "female";
-  lane: number;
-  feedback: "correct" | "wrong" | null;
-}) {
-  return (
-    <LocalizedContent>{<div
-      aria-label={`Karakter ${character === "male" ? "laki-laki" : "perempuan"}`}
-      className={[
-        "hyper-character",
-        `hyper-character-${character}`,
-        feedback ? `hyper-character-${feedback}` : "",
-      ].filter(Boolean).join(" ")}
-      style={{ "--runner-lane": lane } as React.CSSProperties}
-    >
-      <span className="hyper-character-shadow" />
-      <span className="hyper-character-head">
-        <span className="hyper-character-hair" />
-      </span>
-      <span className="hyper-character-body" />
-      <span className="hyper-character-arm hyper-character-arm-left" />
-      <span className="hyper-character-arm hyper-character-arm-right" />
-      <span className="hyper-character-leg hyper-character-leg-left" />
-      <span className="hyper-character-leg hyper-character-leg-right" />
-    </div>}</LocalizedContent>
-  );
-}
-
 export function HyperRunnerQuiz({
   title,
   questions,
@@ -82,6 +51,7 @@ export function HyperRunnerQuiz({
   const [started, setStarted] = useState(false);
   const [fullscreenMode, setFullscreenMode] = useState(false);
   const [paused, setPaused] = useState(false);
+  const [slow, setSlow] = useState(false);
   const [soundEnabled, setSoundEnabled] = useState(true);
   const [questionIndex, setQuestionIndex] = useState(0);
   const [lane, setLane] = useState(0);
@@ -90,7 +60,8 @@ export function HyperRunnerQuiz({
   const [feedback, setFeedback] = useState<"correct" | "wrong" | null>(null);
   const [answerRecorded, setAnswerRecorded] = useState(false);
   const [resolving, setResolving] = useState(false);
-  const [answeredCount, setAnsweredCount] = useState(0);
+  const [correctCount, setCorrectCount] = useState(0);
+  const [wrongCount, setWrongCount] = useState(0);
   const gateRef = useRef(false);
   const gameRootRef = useRef<HTMLElement>(null);
   const pointerStartX = useRef<number | null>(null);
@@ -136,7 +107,16 @@ export function HyperRunnerQuiz({
 
     setGateOptions(shuffleOptions(question?.options ?? []));
     setLane(Math.floor((question?.options.length ?? 2) / 2));
+    setQuestionIndex(0);
+    setProgress(0);
+    setFeedback(null);
+    setAnswerRecorded(false);
+    setResolving(false);
+    gateRef.current = false;
+    setCorrectCount(0);
+    setWrongCount(0);
     setPaused(false);
+    setSlow(false);
     setStarted(true);
     playTone(420, 0.12);
   }
@@ -195,11 +175,11 @@ export function HyperRunnerQuiz({
 
   useEffect(() => {
     function handleKeyDown(event: KeyboardEvent) {
-      if (event.key === "ArrowLeft") {
+      if (event.key === "ArrowLeft" || event.key === "a" || event.key === "A") {
         event.preventDefault();
         moveLane(-1);
       }
-      if (event.key === "ArrowRight") {
+      if (event.key === "ArrowRight" || event.key === "d" || event.key === "D") {
         event.preventDefault();
         moveLane(1);
       }
@@ -216,7 +196,7 @@ export function HyperRunnerQuiz({
     if (!started || paused || resolving || gateRef.current) return;
     const intervalId = window.setInterval(() => {
       setProgress((current) => {
-        const next = current + 0.9;
+        const next = current + (slow ? 0.295 : 0.59);
         if (next >= 100) {
           gateRef.current = true;
           return 100;
@@ -225,7 +205,7 @@ export function HyperRunnerQuiz({
       });
     }, 50);
     return () => window.clearInterval(intervalId);
-  }, [started, paused, resolving]);
+  }, [started, paused, resolving, slow]);
 
   useEffect(() => {
     if (!gateRef.current || !gateOptions.length) return;
@@ -235,11 +215,12 @@ export function HyperRunnerQuiz({
       setResolving(true);
       setAnswerRecorded(false);
       const selectedOption = gateOptions[lane];
-      setAnsweredCount((count) => count + 1);
       if (selectedOption?.isCorrect === true) {
+        setCorrectCount((count) => count + 1);
         setFeedback("correct");
         playTone(620, 0.18);
       } else if (selectedOption?.isCorrect === false) {
+        setWrongCount((count) => count + 1);
         setFeedback("wrong");
         playTone(145, 0.22);
       } else {
@@ -301,46 +282,45 @@ export function HyperRunnerQuiz({
 
   if (!started) {
     return (
-      <LocalizedContent>{<section
+      <section
         aria-labelledby="hyper-character-title"
-        className={`hyper-game${fullscreenMode ? " hyper-game-fullscreen" : ""}`}
+        className={`arcade-container hyper-character-picker${fullscreenMode ? " hyper-game-fullscreen" : ""}`}
         ref={gameRootRef}
       >
-        <div className="hyper-character-picker">
-          <p className="classroom-panel-label">PILIH KARAKTER</p>
-          <h2 id="hyper-character-title">{title}</h2>
-          <p className="hyper-game-description">
-            Pilih karakter, lalu gunakan panah kiri-kanan atau swipe untuk masuk ke gerbang jawaban.
-          </p>
-          <div className="hyper-character-options">
-            {(["male", "female"] as const).map((option) => (
-              <button
-                aria-pressed={character === option}
-                className={[
-                  "hyper-character-option",
-                  character === option ? "is-selected" : "",
-                ].filter(Boolean).join(" ")}
-                key={option}
-                onClick={() => setCharacter(option)}
-                type="button"
-              >
-                <Character character={option} lane={0} feedback={null} />
-                <strong>{option === "male" ? "Karakter Laki-laki" : "Karakter Perempuan"}</strong>
-              </button>
-            ))}
-          </div>
-          <p className="hyper-start-instruction">
-            Game belum berjalan. Tekan tombol mulai saat kamu sudah siap.
-          </p>
-          <button
-            className="hyper-start-button"
-            onClick={() => void startGame()}
-            type="button"
-          >
-            Mulai game fullscreen <span aria-hidden="true">→</span>
-          </button>
+        <p className="classroom-panel-label">PILIH KARAKTER</p>
+        <h2 id="hyper-character-title">{title}</h2>
+        <p className="hyper-game-description">
+          Pilih karakter, lalu gunakan panah kiri-kanan atau swipe untuk masuk ke
+          gerbang jawaban.
+        </p>
+        <div className="arcade-char-grid">
+          {(["male", "female"] as const).map((option) => (
+            <button
+              aria-pressed={character === option}
+              className={`arcade-char-btn${character === option ? " is-selected" : ""}`}
+              key={option}
+              onClick={() => setCharacter(option)}
+              type="button"
+            >
+              <ArcadeCharacterPreview character={option} />
+              <span>{option === "male" ? "Laki-laki" : "Perempuan"}</span>
+              <span className="arcade-character-description">
+                {option === "male" ? "Rambut pendek" : "Rambut panjang"}
+              </span>
+            </button>
+          ))}
         </div>
-      </section>}</LocalizedContent>
+        <p className="hyper-start-instruction">
+          Tekan mulai saat kamu sudah siap bermain.
+        </p>
+        <button
+          className="arcade-start-btn"
+          onClick={() => void startGame()}
+          type="button"
+        >
+          Mulai game <span aria-hidden="true">→</span>
+        </button>
+      </section>
     );
   }
 
@@ -348,55 +328,62 @@ export function HyperRunnerQuiz({
     return <LocalizedContent>{<p className="classroom-empty">Soal belum tersedia.</p>}</LocalizedContent>;
   }
 
-  const laneCount = gateOptions.length;
-
   return (
     <LocalizedContent>{<section
       aria-label={`Permainan Hyper Runner - ${title}`}
       className={`hyper-game${fullscreenMode ? " hyper-game-fullscreen" : ""}`}
       ref={gameRootRef}
     >
-      <div className="hyper-game-hud">
-        <div>
-          <span className="hyper-game-label">SOAL</span>
-          <strong>{questionIndex + 1}/{questions.length}</strong>
-        </div>
-        <div className="hyper-game-score">
-          <span>Terjawab <b>{answeredCount}/{questions.length}</b></span>
-        </div>
-        <div className="hyper-game-controls">
-          <button
-            aria-label={soundEnabled ? "Matikan suara" : "Aktifkan suara"}
-            aria-pressed={soundEnabled}
-            onClick={() => setSoundEnabled((current) => !current)}
-            type="button"
-          >
-            {soundEnabled ? "♪" : "×"}
-          </button>
-          <button
-            aria-label={paused ? "Lanjutkan permainan" : "Jeda permainan"}
-            onClick={() => setPaused((current) => !current)}
-            type="button"
-          >
-            {paused ? "▶" : "Ⅱ"}
-          </button>
-          {fullscreenMode && (
-            <button
-              aria-label="Keluar dari fullscreen"
-              onClick={() => void exitFullscreen()}
-              type="button"
-            >
-              ↙
-            </button>
-          )}
-        </div>
-      </div>
-
       <div
         className="hyper-track-wrap"
         onPointerDown={handlePointerDown}
         onPointerUp={handlePointerUp}
       >
+        <div className="arcade-hud">
+          <div className="arcade-qbanner">{question.prompt}</div>
+          <div className="arcade-hud-tools">
+            <div className="arcade-hud-row">
+              <span>Soal {questionIndex + 1} / {questions.length}</span>
+              <span>Skor {correctCount * 100}</span>
+              <span>✓{correctCount} ✗{wrongCount}</span>
+            </div>
+            <div className="arcade-hud-btns">
+              <button
+                aria-label={paused ? "Lanjutkan permainan" : "Jeda permainan"}
+                onClick={() => setPaused((current) => !current)}
+                type="button"
+              >
+                {paused ? "Lanjut" : "Pause"}
+              </button>
+              <button
+                aria-label={slow ? "Kembali ke kecepatan normal" : "Perlambat permainan"}
+                aria-pressed={slow}
+                onClick={() => setSlow((current) => !current)}
+                type="button"
+              >
+                {slow ? "Normal" : "Slow"}
+              </button>
+              <button
+                aria-label={soundEnabled ? "Matikan suara" : "Aktifkan suara"}
+                aria-pressed={soundEnabled}
+                onClick={() => setSoundEnabled((current) => !current)}
+                type="button"
+              >
+                {soundEnabled ? "Mute" : "Unmute"}
+              </button>
+              {fullscreenMode && (
+                <button
+                  aria-label="Keluar dari fullscreen"
+                  onClick={() => void exitFullscreen()}
+                  type="button"
+                >
+                  ↙
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+
         {paused && (
           <div className="hyper-pause-overlay" role="dialog" aria-modal="true">
             <p className="classroom-panel-label">PERMAINAN DIJEDA</p>
@@ -411,17 +398,14 @@ export function HyperRunnerQuiz({
           </div>
         )}
 
-        <div className="hyper-question-card">
-          <span>SOAL {questionIndex + 1}</span>
-          <h2>{question.prompt}</h2>
-        </div>
-
         <HyperRunnerScene
           character={character}
           feedback={feedback}
           lane={lane}
           options={gateOptions}
+          paused={paused}
           progress={progress}
+          slow={slow}
         />
 
         {feedback && (
@@ -437,28 +421,6 @@ export function HyperRunnerQuiz({
             Pilihan dipilih!
           </div>
         )}
-      </div>
-
-      <div className="hyper-mobile-controls" aria-label="Kontrol perpindahan jalur">
-        <button
-          aria-label="Pindah ke kiri"
-          disabled={lane <= 0 || resolving}
-          onClick={() => moveLane(-1)}
-          type="button"
-        >
-          ←
-        </button>
-        <div className="hyper-progress" aria-label="Progres menuju gerbang">
-          <span style={{ width: `${progress}%` }} />
-        </div>
-        <button
-          aria-label="Pindah ke kanan"
-          disabled={lane >= laneCount - 1 || resolving}
-          onClick={() => moveLane(1)}
-          type="button"
-        >
-          →
-        </button>
       </div>
     </section>}</LocalizedContent>
   );

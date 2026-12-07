@@ -14,10 +14,15 @@ import {
   SOURCE_FILE_ACCEPT,
 } from "@/lib/quiz-source-generator";
 import { ArcadeQuizResult } from "@/components/arcade-quiz-result";
+import { ArcadeCharacterPreview } from "@/components/arcade-character-preview";
 import {
   isArcadeAttemptResult,
   type ArcadeAttemptResult,
 } from "@/lib/arcade-quiz-result";
+import {
+  createArcadeAnswerGate,
+  createArcadeTextSprite,
+} from "@/lib/arcade-runner-visuals";
 import { useRegisterHistoryBack } from "@/components/history-navigation-provider";
 
 type QuizSummary = { id: string; title: string; question_count: number };
@@ -83,44 +88,6 @@ function hasQuestionDraftContent(question: QuestionDraft) {
     question.prompt.trim() ||
       question.leftText.trim() ||
       question.rightText.trim(),
-  );
-}
-
-function ArcadeCharacterPreview({
-  character,
-}: {
-  character: "male" | "female";
-}) {
-  return (
-    <LocalizedContent>{<svg
-      aria-hidden="true"
-      className={`arcade-character-preview arcade-character-preview-${character}`}
-      viewBox="0 0 160 190"
-    >
-      {character === "female" && (
-        <path
-          d="M49 73c-8-28 3-54 31-59 31-6 54 15 50 50l-5 42h-15l-1-30H53l-2 30H36z"
-          fill="#38251f"
-        />
-      )}
-      <path
-        d="M46 111c8-13 20-19 34-19s27 6 34 19l11 57H35z"
-        fill="#6154e8"
-      />
-      <path d="M61 157h17v28H58zm22 0h17l4 28H86z" fill="#29254c" />
-      <ellipse cx="80" cy="61" rx="27" ry="31" fill="#ffd9b3" />
-      <path
-        d={
-          character === "male"
-            ? "M52 56c0-25 12-39 31-39 20 0 32 15 30 39-9-4-15-10-19-18-10 10-25 16-42 17z"
-            : "M52 54c2-24 13-38 30-38 20 0 31 16 28 39-10-4-15-10-18-18-10 10-24 15-40 17z"
-        }
-        fill={character === "male" ? "#493024" : "#38251f"}
-      />
-      <circle cx="70" cy="63" r="2.4" fill="#29221f" />
-      <circle cx="90" cy="63" r="2.4" fill="#29221f" />
-      <path d="M73 77q7 6 14 0" fill="none" stroke="#8c5142" strokeWidth="2.5" />
-    </svg>}</LocalizedContent>
   );
 }
 
@@ -330,82 +297,6 @@ export function ArcadeQuizRunner() {
     osc.stop(ctx.currentTime + dur);
   }, [muted]);
 
-  const makeTextSprite = useCallback((text: string): THREE.Sprite => {
-    const canvas = document.createElement("canvas");
-    canvas.width = 1200;
-    canvas.height = 1024;
-    const ctx = canvas.getContext("2d")!;
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.lineJoin = "round";
-    ctx.strokeStyle = "#171717";
-    ctx.fillStyle = "#fffefa";
-
-    const wrapText = (fontSize: number) => {
-      ctx.font = `bold ${fontSize}px Arial, sans-serif`;
-      const words: string[] = [];
-      for (const word of text.trim().split(/\s+/)) {
-        if (ctx.measureText(word).width <= 1080) {
-          words.push(word);
-          continue;
-        }
-
-        let chunk = "";
-        for (const character of word) {
-          if (ctx.measureText(chunk + character).width > 1080 && chunk) {
-            words.push(chunk);
-            chunk = character;
-          } else {
-            chunk += character;
-          }
-        }
-        if (chunk) words.push(chunk);
-      }
-
-      const lines: string[] = [];
-      let line = "";
-      for (const word of words) {
-        const candidate = line ? `${line} ${word}` : word;
-        if (ctx.measureText(candidate).width > 1080 && line) {
-          lines.push(line);
-          line = word;
-        } else {
-          line = candidate;
-        }
-      }
-      if (line) lines.push(line);
-      return lines;
-    };
-
-    let fontSize = 128;
-    let lines = wrapText(fontSize);
-    let lineHeight = fontSize * 1.2;
-    const verticalPadding = 64;
-    while (
-      fontSize > 2 &&
-      lines.length * lineHeight > canvas.height - verticalPadding * 2
-    ) {
-      fontSize -= 2;
-      lines = wrapText(fontSize);
-      lineHeight = fontSize * 1.2;
-    }
-
-    const textBlockHeight = lines.length * lineHeight;
-    const firstLineY = (canvas.height - textBlockHeight) / 2 + lineHeight / 2;
-    ctx.lineWidth = Math.max(2, fontSize * 0.14);
-    lines.forEach((textLine, index) => {
-      const y = firstLineY + index * lineHeight;
-      ctx.strokeText(textLine, canvas.width / 2, y, 1120);
-      ctx.fillText(textLine, canvas.width / 2, y, 1120);
-    });
-
-    const tex = new THREE.CanvasTexture(canvas);
-    tex.colorSpace = THREE.SRGBColorSpace;
-    const mat = new THREE.SpriteMaterial({ map: tex, transparent: true });
-    const sprite = new THREE.Sprite(mat);
-    return sprite;
-  }, []);
-
   const spawnGate = useCallback((scene: THREE.Scene, q: Question, questionIndex: number) => {
     if (!q) return;
     const opts = [...q.options];
@@ -415,26 +306,12 @@ export function ArcadeQuizRunner() {
     const leftText = correctLeft ? correctText : wrongText;
     const rightText = correctLeft ? wrongText : correctText;
 
-    const group = new THREE.Group();
+    const group = createArcadeAnswerGate(leftText, rightText);
     group.userData = { correctLeft, hit: false, questionIndex };
     group.position.z = -68;
-
-    const makeBlock = (x: number, text: string) => {
-      const geo = new THREE.BoxGeometry(4.9, 6.2, 1.1);
-      const mat = new THREE.MeshStandardMaterial({ color: 0x6154e8 });
-      const mesh = new THREE.Mesh(geo, mat);
-      mesh.position.set(x, 3.1, 0);
-      group.add(mesh);
-      const sprite = makeTextSprite(text);
-      sprite.position.set(x, 3.1, 0.62);
-      sprite.scale.set(4.8, 5.8, 1);
-      group.add(sprite);
-    };
-    makeBlock(-2.4, leftText);
-    makeBlock(2.4, rightText);
     scene.add(group);
     gatesRef.current.push(group);
-  }, [makeTextSprite]);
+  }, []);
 
   // load quizzes
   useEffect(() => {
@@ -753,7 +630,7 @@ export function ArcadeQuizRunner() {
 
           if (hitCorrect) {
             beep(880, 0.15, "triangle");
-            const txt = makeTextSprite("+100 BENAR!");
+            const txt = createArcadeTextSprite("+100 BENAR!");
             txt.position.set(player.position.x, 2, 0);
             scene.add(txt);
             window.setTimeout(() => {
@@ -764,7 +641,7 @@ export function ArcadeQuizRunner() {
             setCorrect((c) => c + 1);
           } else {
             beep(220, 0.2, "sawtooth");
-            const txt = makeTextSprite("SALAH!");
+            const txt = createArcadeTextSprite("SALAH!");
             txt.position.set(player.position.x, 2, 0);
             scene.add(txt);
             window.setTimeout(() => {
@@ -807,7 +684,6 @@ export function ArcadeQuizRunner() {
     questions,
     beep,
     spawnGate,
-    makeTextSprite,
     character,
     submitArcadeAttempt,
   ]);

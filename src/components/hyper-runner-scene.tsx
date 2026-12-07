@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import * as THREE from "three";
+import { createArcadeAnswerGate } from "@/lib/arcade-runner-visuals";
 
 type SceneOption = {
   id: string;
@@ -9,190 +10,94 @@ type SceneOption = {
   isCorrect: boolean | null;
 };
 
-function createTextTexture(text: string, selected: boolean) {
-  const canvas = document.createElement("canvas");
-  canvas.width = 1024;
-  canvas.height = 768;
-  const context = canvas.getContext("2d");
-  if (!context) return null;
+type SceneState = {
+  scene: THREE.Scene;
+  player: THREE.Group;
+  gate: THREE.Group | null;
+};
 
-  context.fillStyle = selected ? "#d3f36b" : "#fffefa";
-  context.fillRect(0, 0, canvas.width, canvas.height);
-  context.strokeStyle = "#171717";
-  context.lineWidth = 12;
-  context.strokeRect(6, 6, canvas.width - 12, canvas.height - 12);
-  context.fillStyle = "#171717";
-  context.textAlign = "center";
-  context.textBaseline = "middle";
-  context.lineJoin = "round";
-  context.strokeStyle = "#fffefa";
-  const maxTextWidth = 900;
-
-  const wrapText = (fontSize: number) => {
-    context.font = `900 ${fontSize}px Arial`;
-    const words: string[] = [];
-
-    for (const word of text.trim().split(/\s+/)) {
-      if (context.measureText(word).width <= maxTextWidth) {
-        words.push(word);
-        continue;
-      }
-
-      let chunk = "";
-      for (const character of word) {
-        if (
-          context.measureText(chunk + character).width > maxTextWidth &&
-          chunk
-        ) {
-          words.push(chunk);
-          chunk = character;
-        } else {
-          chunk += character;
-        }
-      }
-      if (chunk) words.push(chunk);
+function disposeObject(object: THREE.Object3D) {
+  object.traverse((child) => {
+    if (child instanceof THREE.Mesh) {
+      child.geometry.dispose();
+      const materials = Array.isArray(child.material)
+        ? child.material
+        : [child.material];
+      materials.forEach((material) => {
+        material.dispose();
+        if ("map" in material && material.map) material.map.dispose();
+      });
+    } else if (child instanceof THREE.Sprite) {
+      child.material.map?.dispose();
+      child.material.dispose();
     }
-
-    const lines: string[] = [];
-    let line = "";
-    for (const word of words) {
-      const next = line ? `${line} ${word}` : word;
-      if (context.measureText(next).width > maxTextWidth && line) {
-        lines.push(line);
-        line = word;
-      } else {
-        line = next;
-      }
-    }
-    if (line) lines.push(line);
-    return lines;
-  };
-
-  let fontSize = 72;
-  let lines = wrapText(fontSize);
-  let lineHeight = fontSize * 1.15;
-  const verticalPadding = 64;
-
-  while (
-    fontSize > 18 &&
-    lines.length * lineHeight > canvas.height - verticalPadding * 2
-  ) {
-    fontSize -= 2;
-    lines = wrapText(fontSize);
-    lineHeight = fontSize * 1.15;
-  }
-
-  const textBlockHeight = lines.length * lineHeight;
-  const firstLineY = (canvas.height - textBlockHeight) / 2 + lineHeight / 2;
-  context.lineWidth = Math.max(2, fontSize * 0.07);
-  lines.forEach((item, index) => {
-    const y = firstLineY + index * lineHeight;
-    context.strokeText(item, canvas.width / 2, y, maxTextWidth);
-    context.fillText(item, canvas.width / 2, y, maxTextWidth);
   });
-
-  const texture = new THREE.CanvasTexture(canvas);
-  texture.colorSpace = THREE.SRGBColorSpace;
-  texture.anisotropy = 4;
-  return texture;
 }
 
 function createCharacter(character: "male" | "female") {
-  const group = new THREE.Group();
-  const dark = new THREE.MeshStandardMaterial({ color: 0x171717, roughness: 0.8 });
-  const skin = new THREE.MeshStandardMaterial({ color: 0xe5b18d, roughness: 0.72 });
-  const maleOutfit = new THREE.MeshStandardMaterial({ color: 0x6154e8, roughness: 0.68 });
-  const femaleOutfit = new THREE.MeshStandardMaterial({ color: 0xdc755b, roughness: 0.68 });
-  const pants = new THREE.MeshStandardMaterial({ color: 0xf7f5ef, roughness: 0.78 });
-  const outfit = character === "male" ? maleOutfit : femaleOutfit;
-
-  const shadow = new THREE.Mesh(
-    new THREE.CircleGeometry(0.72, 24),
-    new THREE.MeshBasicMaterial({
-      color: 0x171717,
-      transparent: true,
-      opacity: 0.24,
-      depthWrite: false,
-    }),
+  const player = new THREE.Group();
+  const bodyMaterial = new THREE.MeshStandardMaterial({ color: 0x6154e8 });
+  const body = new THREE.Mesh(
+    new THREE.BoxGeometry(0.6, 1.2, 0.4),
+    bodyMaterial,
   );
-  shadow.rotation.x = -Math.PI / 2;
-  shadow.position.y = 0.02;
-  group.add(shadow);
+  body.position.y = 0.6;
+  player.add(body);
 
-  const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.42, 0.78, 5, 10), outfit);
-  body.position.y = 1.55;
-  body.rotation.z = 0.02;
-  body.castShadow = true;
-  group.add(body);
-
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.44, 24, 16), skin);
-  head.position.y = 2.58;
-  head.castShadow = true;
-  group.add(head);
-
-  const hair = new THREE.Mesh(
-    new THREE.SphereGeometry(
-      character === "male" ? 0.46 : 0.49,
-      24,
-      12,
-      0,
-      Math.PI * 2,
-      0,
-      Math.PI * 0.55,
-    ),
-    dark,
+  const headGroup = new THREE.Group();
+  headGroup.position.y = 1.5;
+  const head = new THREE.Mesh(
+    new THREE.SphereGeometry(0.3, 12, 10),
+    new THREE.MeshStandardMaterial({ color: 0xffd9b3 }),
   );
-  hair.position.y = 2.68;
-  hair.scale.z = 1.08;
-  hair.castShadow = true;
-  group.add(hair);
+  headGroup.add(head);
 
-  if (character === "female") {
-    const ponyLeft = new THREE.Mesh(
-      new THREE.SphereGeometry(0.18, 12, 8),
-      dark,
+  const hairMaterial = new THREE.MeshStandardMaterial({
+    color: character === "male" ? 0x493024 : 0x38251f,
+  });
+  const hairCap = new THREE.Mesh(
+    new THREE.SphereGeometry(0.32, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.6),
+    hairMaterial,
+  );
+  hairCap.position.y = 0.025;
+  headGroup.add(hairCap);
+
+  if (character === "male") {
+    const fringe = new THREE.Mesh(
+      new THREE.BoxGeometry(0.36, 0.09, 0.1),
+      hairMaterial,
     );
-    ponyLeft.position.set(-0.42, 2.48, -0.03);
-    ponyLeft.scale.y = 1.7;
-    group.add(ponyLeft);
-
-    const ponyRight = ponyLeft.clone();
-    ponyRight.position.x = 0.42;
-    group.add(ponyRight);
+    fringe.position.set(0, 0.11, 0.27);
+    headGroup.add(fringe);
+  } else {
+    [-1, 1].forEach((side) => {
+      const lock = new THREE.Mesh(
+        new THREE.BoxGeometry(0.14, 0.56, 0.18),
+        hairMaterial,
+      );
+      lock.position.set(side * 0.24, -0.19, -0.035);
+      headGroup.add(lock);
+    });
   }
+  player.add(headGroup);
 
-  const armLeft = new THREE.Mesh(
-    new THREE.CapsuleGeometry(0.11, 0.58, 4, 8),
-    skin,
-  );
-  armLeft.position.set(-0.58, 1.48, 0);
-  armLeft.rotation.z = -0.18;
-  armLeft.castShadow = true;
-  group.add(armLeft);
+  const createArm = (side: -1 | 1) => {
+    const pivot = new THREE.Group();
+    pivot.position.set(side * 0.34, 1.12, 0);
+    const arm = new THREE.Mesh(
+      new THREE.BoxGeometry(0.18, 0.62, 0.24),
+      bodyMaterial,
+    );
+    arm.position.y = -0.29;
+    pivot.add(arm);
+    player.add(pivot);
+    return pivot;
+  };
 
-  const armRight = armLeft.clone();
-  armRight.position.x = 0.58;
-  armRight.rotation.z = 0.18;
-  group.add(armRight);
-
-  const legLeft = new THREE.Mesh(
-    new THREE.CapsuleGeometry(0.14, 0.62, 4, 8),
-    pants,
-  );
-  legLeft.position.set(-0.24, 0.58, 0);
-  legLeft.castShadow = true;
-  group.add(legLeft);
-
-  const legRight = legLeft.clone();
-  legRight.position.x = 0.24;
-  group.add(legRight);
-
-  group.userData.armLeft = armLeft;
-  group.userData.armRight = armRight;
-  group.userData.legLeft = legLeft;
-  group.userData.legRight = legRight;
-  group.scale.setScalar(0.92);
-  return group;
+  const leftArmPivot = createArm(-1);
+  const rightArmPivot = createArm(1);
+  player.userData = { headGroup, leftArmPivot, rightArmPivot };
+  return player;
 }
 
 export function HyperRunnerScene({
@@ -201,115 +106,116 @@ export function HyperRunnerScene({
   progress,
   options,
   feedback,
+  paused,
+  slow,
 }: {
   character: "male" | "female";
   lane: number;
   progress: number;
   options: SceneOption[];
   feedback: "correct" | "wrong" | null;
+  paused: boolean;
+  slow: boolean;
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const feedbackRef = useRef<"correct" | "wrong" | null>(feedback);
-  const sceneRef = useRef<{
-    renderer: THREE.WebGLRenderer;
-    scene: THREE.Scene;
-    camera: THREE.PerspectiveCamera;
-    player: THREE.Group;
-    gates: THREE.Group;
-  } | null>(null);
+  const sceneRef = useRef<SceneState | null>(null);
+  const propsRef = useRef({ lane, progress, options, feedback, paused, slow });
 
   useEffect(() => {
-    feedbackRef.current = feedback;
-  }, [feedback]);
+    propsRef.current = { lane, progress, options, feedback, paused, slow };
+  }, [feedback, lane, options, paused, progress, slow]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
 
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x78bfff);
-    scene.fog = new THREE.Fog(0x78bfff, 28, 58);
+    scene.background = new THREE.Color(0x87ceeb);
+    scene.fog = new THREE.Fog(0x87ceeb, 20, 80);
 
-    const camera = new THREE.PerspectiveCamera(48, 1, 0.1, 100);
-    camera.position.set(0, 6.4, 13.8);
-    camera.lookAt(0, 1.35, -13);
+    const camera = new THREE.PerspectiveCamera(
+      60,
+      canvas.clientWidth / canvas.clientHeight,
+      0.1,
+      200,
+    );
+    camera.position.set(0, 3, 6);
+    camera.lookAt(0, 1, -10);
 
     const renderer = new THREE.WebGLRenderer({
       canvas,
       antialias: true,
-      alpha: false,
     });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2.5));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.outputColorSpace = THREE.SRGBColorSpace;
 
-    scene.add(new THREE.HemisphereLight(0xfffefa, 0x6154e8, 2.1));
-    const sun = new THREE.DirectionalLight(0xfffefa, 2.8);
-    sun.position.set(-6, 12, 8);
-    sun.castShadow = true;
-    sun.shadow.mapSize.set(1024, 1024);
-    sun.shadow.camera.left = -10;
-    sun.shadow.camera.right = 10;
-    sun.shadow.camera.top = 12;
-    sun.shadow.camera.bottom = -12;
-    scene.add(sun);
+    scene.add(new THREE.AmbientLight(0xffffff, 0.6));
+    const directionLight = new THREE.DirectionalLight(0xffffff, 0.8);
+    directionLight.position.set(5, 10, 5);
+    scene.add(directionLight);
 
     const ground = new THREE.Mesh(
-      new THREE.PlaneGeometry(36, 90),
-      new THREE.MeshStandardMaterial({ color: 0xa2a5bb, roughness: 0.9 }),
+      new THREE.PlaneGeometry(10, 200),
+      new THREE.MeshStandardMaterial({ color: 0x444444 }),
     );
     ground.rotation.x = -Math.PI / 2;
-    ground.position.z = -32;
-    ground.receiveShadow = true;
+    ground.position.set(0, 0, -90);
     scene.add(ground);
 
-    const road = new THREE.Mesh(
-      new THREE.PlaneGeometry(10, 86),
-      new THREE.MeshStandardMaterial({ color: 0x65dfe8, roughness: 0.82 }),
+    const divider = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.16, 200),
+      new THREE.MeshBasicMaterial({ color: 0xffffff }),
     );
-    road.rotation.x = -Math.PI / 2;
-    road.position.set(0, 0.015, -34);
-    road.receiveShadow = true;
-    scene.add(road);
+    divider.rotation.x = -Math.PI / 2;
+    divider.position.set(0, 0.01, -90);
+    scene.add(divider);
 
-    for (let laneIndex = 1; laneIndex < 2; laneIndex += 1) {
-      const divider = new THREE.Mesh(
-        new THREE.BoxGeometry(0.1, 0.018, 86),
-        new THREE.MeshStandardMaterial({ color: 0x5146ca, roughness: 0.7 }),
+    const roadMarkers: THREE.Mesh[] = [];
+    const markerMaterial = new THREE.MeshBasicMaterial({ color: 0xffffff });
+    for (let index = 0; index < 28; index += 1) {
+      const marker = new THREE.Mesh(
+        new THREE.BoxGeometry(0.14, 0.025, 2.4),
+        markerMaterial,
       );
-      divider.position.set(0, 0.04, -34);
-      divider.receiveShadow = true;
-      scene.add(divider);
+      marker.position.set(0, 0.025, -4 - index * 4.5);
+      scene.add(marker);
+      roadMarkers.push(marker);
     }
 
-    for (let stripeIndex = 0; stripeIndex < 18; stripeIndex += 1) {
-      const stripe = new THREE.Mesh(
-        new THREE.BoxGeometry(10.02, 0.018, 2.2),
+    for (let index = 0; index < 40; index += 1) {
+      const height = 3 + Math.random() * 6;
+      const building = new THREE.Mesh(
+        new THREE.BoxGeometry(2, height, 2),
         new THREE.MeshStandardMaterial({
-          color: stripeIndex % 2 === 0 ? 0x9af5f3 : 0x65dfe8,
-          roughness: 0.82,
+          color: new THREE.Color().setHSL(
+            Math.random() * 0.1 + 0.6,
+            0.3,
+            0.5,
+          ),
         }),
       );
-      stripe.position.set(0, 0.04, 5 - stripeIndex * 4.8);
-      stripe.receiveShadow = true;
-      scene.add(stripe);
+      const side = index % 2 === 0 ? -7 : 7;
+      building.position.set(side + (Math.random() - 0.5), height / 2, -index * 5);
+      scene.add(building);
     }
 
-    const gates = new THREE.Group();
-    scene.add(gates);
-
     const player = createCharacter(character);
-    player.position.set(0, 0, 3.8);
     scene.add(player);
+
+    const state: SceneState = {
+      scene,
+      player,
+      gate: null,
+    };
+    sceneRef.current = state;
 
     const resize = () => {
       const width = canvas.clientWidth;
       const height = canvas.clientHeight;
       if (width === 0 || height === 0) return;
-      renderer.setSize(width, height, false);
-      camera.aspect = width / Math.max(height, 1);
-      camera.fov = camera.aspect < 0.9 ? 58 : camera.aspect < 1.3 ? 52 : 48;
+      renderer.setSize(width, height);
+      camera.aspect = width / height;
       camera.updateProjectionMatrix();
     };
     resize();
@@ -317,26 +223,75 @@ export function HyperRunnerScene({
     resizeObserver.observe(canvas);
     window.addEventListener("resize", resize);
 
-    sceneRef.current = { renderer, scene, camera, player, gates };
-
     const clock = new THREE.Clock();
     let frameId = 0;
+    let previousFeedback: "correct" | "wrong" | null = null;
     const animate = () => {
-      const elapsed = clock.getElapsedTime();
-      const armLeft = player.userData.armLeft as THREE.Object3D;
-      const armRight = player.userData.armRight as THREE.Object3D;
-      const legLeft = player.userData.legLeft as THREE.Object3D;
-      const legRight = player.userData.legRight as THREE.Object3D;
-      const runAmount = feedbackRef.current ? 0.12 : 0.32;
-      armLeft.rotation.x = Math.sin(elapsed * 9) * runAmount;
-      armRight.rotation.x = -Math.sin(elapsed * 9) * runAmount;
-      legLeft.rotation.x = -Math.sin(elapsed * 9) * runAmount;
-      legRight.rotation.x = Math.sin(elapsed * 9) * runAmount;
-      player.position.y = feedbackRef.current
-        ? Math.sin(elapsed * 14) * 0.08
-        : Math.sin(elapsed * 9) * 0.035;
-      renderer.render(scene, camera);
       frameId = window.requestAnimationFrame(animate);
+      const delta = Math.min(clock.getDelta(), 0.05);
+      const elapsed = clock.elapsedTime;
+      const current = propsRef.current;
+      if (current.paused) {
+        renderer.render(scene, camera);
+        return;
+      }
+
+      const targetX = current.lane === 0 ? -2.4 : 2.4;
+      player.position.x += (targetX - player.position.x) * 0.15;
+
+      if (state.gate) {
+        state.gate.position.z = -68 + current.progress * 0.68;
+      }
+      const speed = current.slow ? 4 : 8;
+      roadMarkers.forEach((marker) => {
+        marker.position.z += speed * delta;
+        if (marker.position.z > 3) marker.position.z -= 126;
+      });
+
+      const leftArmPivot = player.userData.leftArmPivot as THREE.Group;
+      const rightArmPivot = player.userData.rightArmPivot as THREE.Group;
+      const headGroup = player.userData.headGroup as THREE.Group;
+      const reactionTime =
+        elapsed - (player.userData.reactionStartedAt ?? elapsed);
+      if (current.feedback && current.feedback !== previousFeedback) {
+        previousFeedback = current.feedback;
+        player.userData.reaction = current.feedback;
+        player.userData.reactionStartedAt = elapsed;
+        player.userData.reactionUntil = elapsed + 0.65;
+      } else if (!current.feedback) {
+        previousFeedback = null;
+      }
+
+      if (elapsed < (player.userData.reactionUntil ?? 0)) {
+        if (player.userData.reaction === "correct") {
+          player.rotation.z =
+            -player.position.x * 0.12 + Math.sin(reactionTime * 18) * 0.08;
+          player.rotation.x = -0.12;
+          player.position.y = Math.abs(Math.sin(reactionTime * 16)) * 0.58;
+          leftArmPivot.rotation.z = -1.55;
+          rightArmPivot.rotation.z = 1.55;
+          headGroup.rotation.x = -0.08;
+        } else {
+          player.rotation.z =
+            -player.position.x * 0.12 +
+            0.38 +
+            Math.sin(reactionTime * 18) * 0.08;
+          player.rotation.x = 0.28;
+          player.position.y = -0.04 + Math.abs(Math.sin(reactionTime * 12)) * 0.04;
+          leftArmPivot.rotation.z = 0.7;
+          rightArmPivot.rotation.z = -0.7;
+          headGroup.rotation.x = 0.3;
+        }
+      } else {
+        player.rotation.z = -player.position.x * 0.12;
+        player.rotation.x = 0;
+        player.position.y = Math.abs(Math.sin(elapsed * 10)) * 0.1;
+        leftArmPivot.rotation.z = Math.sin(elapsed * 10) * 0.08;
+        rightArmPivot.rotation.z = -Math.sin(elapsed * 10) * 0.08;
+        headGroup.rotation.x = 0;
+      }
+
+      renderer.render(scene, camera);
     };
     animate();
 
@@ -344,109 +299,49 @@ export function HyperRunnerScene({
       window.cancelAnimationFrame(frameId);
       window.removeEventListener("resize", resize);
       resizeObserver.disconnect();
-      scene.traverse((object) => {
-        if (object instanceof THREE.Mesh) {
-          object.geometry.dispose();
-          const materials = Array.isArray(object.material)
-            ? object.material
-            : [object.material];
-          materials.forEach((material) => material.dispose());
-        }
-      });
+      disposeObject(scene);
       renderer.dispose();
       sceneRef.current = null;
     };
   }, [character]);
 
   useEffect(() => {
-    const sceneState = sceneRef.current;
-    if (!sceneState) return;
-    const { gates, player, camera } = sceneState;
+    const state = sceneRef.current;
+    if (!state || options.length !== 2) return;
 
-    const laneCount = Math.max(1, options.length);
-    const laneWidth = 8.5 / laneCount;
-    const laneX = (laneIndex: number) =>
-      laneCount === 1
-        ? 0
-        : -4.25 + laneWidth * (laneIndex + 0.5);
-    player.position.x = THREE.MathUtils.lerp(
-      player.position.x,
-      laneX(lane),
-      0.42,
-    );
-
-    while (gates.children.length > 0) {
-      const child = gates.children[gates.children.length - 1];
-      gates.remove(child);
+    if (state.gate) {
+      state.scene.remove(state.gate);
+      disposeObject(state.gate);
     }
 
-    const gateZ = -14 + progress * 0.19;
-    options.forEach((option, index) => {
-      const group = new THREE.Group();
-      const selected = lane === index;
-      const panelMaterial = new THREE.MeshStandardMaterial({
-        color: selected
-          ? feedback === "wrong"
-            ? 0xffe4dc
-            : feedback === "correct"
-              ? 0xb7e451
-              : 0xd3f36b
-          : 0xb9eff4,
-        roughness: 0.58,
-      });
-      const panel = new THREE.Mesh(
-        new THREE.BoxGeometry(Math.max(1.35, laneWidth * 0.98), 3.2, 0.28),
-        panelMaterial,
-      );
-      panel.position.y = 2;
-      panel.castShadow = true;
-      panel.receiveShadow = true;
-      group.add(panel);
+    const gate = createArcadeAnswerGate(options[0].text, options[1].text);
+    state.scene.add(gate);
+    state.gate = gate;
 
-      const postMaterial = new THREE.MeshStandardMaterial({
-        color: 0x796ce0,
-        roughness: 0.65,
-      });
-      [-1, 1].forEach((side) => {
-        const post = new THREE.Mesh(
-          new THREE.BoxGeometry(0.12, 3.3, 0.12),
-          postMaterial,
-        );
-        post.position.set(
-          side * Math.max(0.7, laneWidth * 0.46),
-          1.65,
-          0,
-        );
-        post.castShadow = true;
-        group.add(post);
-      });
+    return () => {
+      state.scene.remove(gate);
+      disposeObject(gate);
+      if (state.gate === gate) state.gate = null;
+    };
+  }, [options]);
 
-      const texture = createTextTexture(option.text, selected);
-      if (texture) {
-        const label = new THREE.Mesh(
-          new THREE.PlaneGeometry(
-            Math.max(1.22, laneWidth * 0.94),
-            2.8,
-          ),
-          new THREE.MeshBasicMaterial({
-            map: texture,
-            transparent: true,
-            toneMapped: false,
-          }),
-        );
-        label.position.set(0, 2, 0.151);
-        group.add(label);
-      }
+  useEffect(() => {
+    const gate = sceneRef.current?.gate;
+    if (!gate) return;
 
-      group.position.set(laneX(index), 0, gateZ);
-      group.scale.setScalar(
-        THREE.MathUtils.mapLinear(progress, 0, 100, 0.58, 1),
-      );
-      gates.add(group);
+    gate.children.forEach((child) => {
+      if (!(child instanceof THREE.Mesh)) return;
+      const optionIndex = child.position.x < 0 ? 0 : 1;
+      const isCorrect = options[optionIndex]?.isCorrect === true;
+      const color =
+        feedback === null
+          ? 0x6154e8
+          : feedback === "correct" || isCorrect
+            ? 0x22c55e
+            : 0xef4444;
+      (child.material as THREE.MeshStandardMaterial).color.set(color);
     });
-
-    camera.position.x = THREE.MathUtils.lerp(camera.position.x, player.position.x * 0.16, 0.12);
-  }, [feedback, lane, options, progress]);
+  }, [feedback, options]);
 
   return (
     <canvas
