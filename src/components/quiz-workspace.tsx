@@ -1101,96 +1101,135 @@ export function QuizWorkspace({
                   </div>
                 )}
 
-                <div className="quiz-options-heading">
-                  <span>
-                    {mode === "hyper_runner"
-                      ? limitRunnerAnswers
-                        ? `Pilihan jawaban (maks. 2; ${ARCADE_ANSWER_MAX_LENGTH} karakter per pilihan)`
-                        : "Pilihan jawaban (maks. 2)"
-                      : "Pilihan jawaban"}
-                  </span>
-                  <span>Pilih jawaban yang benar</span>
-                </div>
-                <div className="quiz-option-list">
-                  {question.options.map((option, optionIndex) => (
-                    <div className="quiz-option-row" key={option.id}>
-                      <div className="quiz-option-field">
-                        {limitRunnerAnswers && (
-                          <label htmlFor={`option-${question.id}-${option.id}`}>
-                            {`Pilihan ${optionIndex + 1}`}{" "}
-                            <span>(maks. {ARCADE_ANSWER_MAX_LENGTH} karakter)</span>
+                {limitRunnerAnswers ? (
+                  <div className="arcade-answer-editor-grid">
+                    {question.options.map((option, optionIndex) => {
+                      const side = optionIndex === 0 ? "kiri" : "kanan";
+                      return (
+                        <div className="arcade-answer-editor" key={option.id}>
+                          <label className="arcade-form-field">
+                            Pilihan {side} (maks. {ARCADE_ANSWER_MAX_LENGTH} karakter)
+                            <input
+                              maxLength={ARCADE_ANSWER_MAX_LENGTH}
+                              onChange={(event) =>
+                                updateQuestion(question.id, (current) => ({
+                                  ...current,
+                                  options: current.options.map((currentOption) =>
+                                    currentOption.id === option.id
+                                      ? {
+                                        ...currentOption,
+                                        text: event.target.value,
+                                      }
+                                      : currentOption,
+                                  ),
+                                }))
+                              }
+                              required
+                              value={option.text}
+                            />
+                            <span className="arcade-char-count">
+                              {option.text.length}/{ARCADE_ANSWER_MAX_LENGTH}
+                            </span>
                           </label>
-                        )}
-                        <input
-                          aria-label={`Pilihan ${optionIndex + 1} untuk soal ${questionIndex + 1}`}
-                          id={`option-${question.id}-${option.id}`}
-                          maxLength={
-                            limitRunnerAnswers
-                              ? ARCADE_ANSWER_MAX_LENGTH
-                              : 500
-                          }
-                          onChange={(event) =>
-                            updateQuestion(question.id, (current) => ({
-                              ...current,
-                              options: current.options.map((currentOption) =>
-                                currentOption.id === option.id
-                                  ? { ...currentOption, text: event.target.value }
-                                  : currentOption,
-                              ),
-                            }))
-                          }
-                          placeholder={`Pilihan ${optionIndex + 1}`}
-                          required
-                          value={option.text}
-                        />
-                        {limitRunnerAnswers && (
-                          <span className="arcade-char-count">
-                            {option.text.length}/{ARCADE_ANSWER_MAX_LENGTH}
-                          </span>
-                        )}
-                      </div>
-                      <input
-                        aria-label={`Tandai pilihan ${optionIndex + 1} sebagai jawaban benar`}
-                        checked={option.isCorrect}
-                        name={`correct-${question.id}`}
-                        onChange={() =>
-                          updateQuestion(question.id, (current) => ({
-                            ...current,
-                            options: current.options.map((currentOption) => ({
-                              ...currentOption,
-                              isCorrect: currentOption.id === option.id,
-                            })),
-                          }))
-                        }
-                        type="radio"
-                      />
-                      <button
-                        aria-label={`Hapus pilihan ${optionIndex + 1}`}
-                        className="quiz-remove-button"
-                        disabled={question.options.length <= 2}
-                        onClick={() => removeOption(question.id, option.id)}
-                        type="button"
-                      >
-                        Hapus
-                      </button>
+                          <label className="arcade-correct-choice">
+                            <input
+                              checked={option.isCorrect}
+                              name={`correct-${question.id}`}
+                              onChange={() =>
+                                updateQuestion(question.id, (current) => ({
+                                  ...current,
+                                  options: current.options.map(
+                                    (currentOption) => ({
+                                      ...currentOption,
+                                      isCorrect: currentOption.id === option.id,
+                                    }),
+                                  ),
+                                }))
+                              }
+                              type="radio"
+                            />
+                            <span>Jawaban benar</span>
+                          </label>
+                        </div>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <>
+                    <div className="quiz-options-heading">
+                      <span>
+                        {mode === "hyper_runner"
+                          ? "Pilihan jawaban (maks. 2)"
+                          : "Pilihan jawaban"}
+                      </span>
+                      <span>Pilih jawaban yang benar</span>
                     </div>
-                  ))}
-                </div>
+                    <div className="quiz-option-list">
+                      {question.options.map((option, optionIndex) => (
+                        <div className="quiz-option-row" key={option.id}>
+                          <input
+                            aria-label={`Pilihan ${optionIndex + 1} untuk soal ${questionIndex + 1}`}
+                            maxLength={500}
+                            onChange={(event) =>
+                              updateQuestion(question.id, (current) => ({
+                                ...current,
+                                options: current.options.map((currentOption) =>
+                                  currentOption.id === option.id
+                                    ? { ...currentOption, text: event.target.value }
+                                    : currentOption,
+                                ),
+                              }))
+                            }
+                            placeholder={`Pilihan ${optionIndex + 1}`}
+                            required
+                            value={option.text}
+                          />
+                          <input
+                            aria-label={`Tandai pilihan ${optionIndex + 1} sebagai jawaban benar`}
+                            checked={option.isCorrect}
+                            name={`correct-${question.id}`}
+                            onChange={() =>
+                              updateQuestion(question.id, (current) => ({
+                                ...current,
+                                options: current.options.map((currentOption) => ({
+                                  ...currentOption,
+                                  isCorrect: currentOption.id === option.id,
+                                })),
+                              }))
+                            }
+                            type="radio"
+                          />
+                          <button
+                            aria-label={`Hapus pilihan ${optionIndex + 1}`}
+                            className="quiz-remove-button"
+                            disabled={question.options.length <= 2}
+                            onClick={() => removeOption(question.id, option.id)}
+                            type="button"
+                          >
+                            Hapus
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  </>
+                )}
                 <div className="quiz-question-actions">
-                  <button
-                    className="quiz-text-button"
-                    disabled={
-                      question.options.length >=
+                  {!limitRunnerAnswers && (
+                    <button
+                      className="quiz-text-button"
+                      disabled={
+                        question.options.length >=
+                        (mode === "hyper_runner" ? 2 : 6)
+                      }
+                      onClick={() => addOption(question.id)}
+                      type="button"
+                    >
+                      {question.options.length >=
                       (mode === "hyper_runner" ? 2 : 6)
-                    }
-                    onClick={() => addOption(question.id)}
-                    type="button"
-                  >
-                    {question.options.length >=
-                    (mode === "hyper_runner" ? 2 : 6)
-                      ? "Maksimal dua pilihan"
-                      : "+ Tambah pilihan"}
-                  </button>
+                        ? "Maksimal dua pilihan"
+                        : "+ Tambah pilihan"}
+                    </button>
+                  )}
                   <button
                     className="quiz-text-button quiz-text-button-muted"
                     disabled={questions.length <= 1}

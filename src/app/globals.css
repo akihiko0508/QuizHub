@@ -3148,7 +3148,7 @@ a:focus-visible {
 .quiz-field input,
 .quiz-field textarea,
 .quiz-question-card > textarea,
-.quiz-option-field > input {
+.quiz-option-row > input:first-child {
   width: 100%;
   min-height: 44px;
   padding: 10px 12px;
@@ -3164,7 +3164,7 @@ a:focus-visible {
 .quiz-field input:focus-visible,
 .quiz-field textarea:focus-visible,
 .quiz-question-card textarea:focus-visible,
-.quiz-option-field > input:focus-visible {
+.quiz-option-row input:first-child:focus-visible {
   outline: 3px solid var(--purple);
   outline-offset: 2px;
 }
@@ -3209,21 +3209,9 @@ a:focus-visible {
   font-weight: 800;
 }
 
-.quiz-option-field {
-  display: grid;
+.quiz-option-row > input:first-child {
   flex: 1;
   min-width: 0;
-  gap: 4px;
-}
-
-.quiz-option-field > label {
-  font-size: 11px;
-  font-weight: 800;
-}
-
-.quiz-option-field > label span {
-  color: var(--muted);
-  font-weight: 600;
 }
 
 .quiz-option-row > input[type="radio"] {
