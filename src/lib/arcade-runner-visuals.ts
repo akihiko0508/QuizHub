@@ -1,5 +1,10 @@
 import * as THREE from "three";
 
+const TEXT_CANVAS_WIDTH = 1024;
+const TEXT_CANVAS_HEIGHT = 1280;
+const TEXT_HORIZONTAL_PADDING = 64;
+const TEXT_VERTICAL_PADDING = 128;
+
 type ArcadeTextLayout = {
   fontSize: number;
   lineHeight: number;
@@ -11,9 +16,9 @@ function getArcadeTextLayout(
   context: CanvasRenderingContext2D,
   maxFontSize = 220,
 ): ArcadeTextLayout {
-  const canvasWidth = 1200;
-  const canvasHeight = 1024;
-  const maxTextWidth = canvasWidth - 48;
+  const canvasWidth = TEXT_CANVAS_WIDTH;
+  const canvasHeight = TEXT_CANVAS_HEIGHT;
+  const maxTextWidth = canvasWidth - TEXT_HORIZONTAL_PADDING * 2;
 
   const wrapText = (fontSize: number) => {
     context.font = `bold ${fontSize}px Arial, sans-serif`;
@@ -55,7 +60,7 @@ function getArcadeTextLayout(
     return lines;
   };
 
-  const verticalPadding = 32;
+  const verticalPadding = TEXT_VERTICAL_PADDING;
   let fontSize = maxFontSize;
   let lines = wrapText(fontSize);
   let lineHeight = fontSize * 1.12;
@@ -83,11 +88,11 @@ export function createArcadeTextSprite(
   maxFontSize = 128,
 ): THREE.Sprite {
   const canvas = document.createElement("canvas");
-  canvas.width = 1200;
-  canvas.height = 1024;
+  canvas.width = TEXT_CANVAS_WIDTH;
+  canvas.height = TEXT_CANVAS_HEIGHT;
   const context = canvas.getContext("2d");
   if (!context) throw new Error("Canvas text rendering is unavailable.");
-  const maxTextWidth = canvas.width - 48;
+  const maxTextWidth = canvas.width - TEXT_HORIZONTAL_PADDING * 2;
   context.textAlign = "center";
   context.textBaseline = "middle";
   context.lineJoin = "round";
@@ -113,6 +118,7 @@ export function createArcadeTextSprite(
   const sprite = new THREE.Sprite(
     new THREE.SpriteMaterial({ map: texture, transparent: true }),
   );
+  sprite.scale.set(TEXT_CANVAS_WIDTH / TEXT_CANVAS_HEIGHT, 1, 1);
   return sprite;
 }
 

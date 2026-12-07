@@ -1625,6 +1625,23 @@ a:focus-visible {
   background: radial-gradient(circle, rgb(239 68 68 / 34%), rgb(239 68 68 / 4%) 75%);
 }
 
+.arcade-answer-error {
+  position: absolute;
+  z-index: 3;
+  top: 50%;
+  left: 50%;
+  width: min(90%, 560px);
+  margin: 0;
+  padding: 14px 18px;
+  transform: translate(-50%, -50%);
+  border: 2px solid var(--ink);
+  background: #ffe4dc;
+  box-shadow: 4px 4px 0 var(--ink);
+  color: #7b3022;
+  font-weight: 800;
+  text-align: center;
+}
+
 @keyframes arcade-screen-flash {
   from { opacity: 1; }
   to { opacity: 0; }

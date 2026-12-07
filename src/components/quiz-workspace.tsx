@@ -332,6 +332,7 @@ export function QuizWorkspace({
             mimeType: sourceFile.type,
             fileBase64,
             questionCount: count,
+            quizMode: mode === "hyper_runner" ? "arcade" : "standard",
           },
         },
       );
@@ -345,6 +346,20 @@ export function QuizWorkspace({
         data.questions.length !== count
       ) {
         throw new Error("Respons soal dari AI tidak sesuai format.");
+      }
+      if (
+        mode === "hyper_runner" &&
+        data.questions.some(
+          (question) =>
+            question.options.length !== 2 ||
+            question.options.some(
+              (option) => option.text.length > ARCADE_ANSWER_MAX_LENGTH,
+            ),
+        )
+      ) {
+        throw new Error(
+          "Pilihan hasil AI untuk Arcade Quiz harus tepat dua dan maksimal 40 karakter. Coba generate lagi.",
+        );
       }
 
       const generatedDrafts = data.questions.map((question) => ({

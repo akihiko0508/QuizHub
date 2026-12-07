@@ -29,7 +29,7 @@ export function HyperRunnerQuiz({
 }: {
   title: string;
   questions: RunnerQuestion[];
-  onAnswer: (questionId: string, optionId: string) => void;
+  onAnswer: (questionId: string, optionId: string) => Promise<boolean>;
   onSubmit: () => void;
 }) {
   const [character, setCharacter] = useState<"male" | "female">("male");
@@ -67,17 +67,19 @@ export function HyperRunnerQuiz({
     setStage("playing");
   }
 
-  function handleAnswer(
+  async function handleAnswer(
     question: ArcadeRunnerQuestion,
     option: ArcadeRunnerOption,
-  ) {
-    onAnswer(question.id, option.id);
-    if (option.correct === true) {
+  ): Promise<boolean> {
+    const savedAnswerCorrect = await onAnswer(question.id, option.id);
+    const answerCorrect = option.correct ?? savedAnswerCorrect;
+    if (answerCorrect) {
       setCorrectCount((count) => count + 1);
       setScore((currentScore) => currentScore + 100);
-    } else if (option.correct === false) {
+    } else {
       setWrongCount((count) => count + 1);
     }
+    return answerCorrect;
   }
 
   if (questions.length === 0 || questions.some((question) => question.options.length !== 2)) {

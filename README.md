@@ -96,6 +96,7 @@ which must be applied in order to the intended Supabase project:
 14. `supabase/migrations/20261217100000_quiz_puzzle.sql`
 15. `supabase/migrations/20261218100000_add_hyper_runner_quiz.sql`
 16. `supabase/migrations/20261219100000_limit_hyper_runner_to_two_options.sql`
+17. `supabase/migrations/20261221100000_manual_quiz_runner_feedback.sql`
 
 These migration files are not applied automatically. Individual quiz play is
 limited to the quiz creator and uses the quiz's saved duration. For a classroom

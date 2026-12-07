@@ -19,6 +19,8 @@ export type ArcadeRunnerQuestion = {
   options: ArcadeRunnerOption[];
 };
 
+type ArcadeRunnerAnswerResult = boolean | null | void;
+
 type ArcadeRunnerGameplayProps = {
   character: "male" | "female";
   questions: ArcadeRunnerQuestion[];
@@ -32,7 +34,7 @@ type ArcadeRunnerGameplayProps = {
   onAnswer: (
     question: ArcadeRunnerQuestion,
     option: ArcadeRunnerOption,
-  ) => void;
+  ) => ArcadeRunnerAnswerResult | Promise<ArcadeRunnerAnswerResult>;
   onQuestionIndexChange: (index: number) => void;
   onComplete: () => void;
   onToggleMute: () => void;
@@ -141,10 +143,12 @@ export function ArcadeRunnerGameplay(props: ArcadeRunnerGameplayProps) {
   const mountRef = useRef<HTMLDivElement>(null);
   const propsRef = useRef(props);
   const questionIndexRef = useRef(props.questionIndex);
+  const answerPendingRef = useRef(false);
   const audioContextRef = useRef<AudioContext | null>(null);
   const [answerFeedback, setAnswerFeedback] = useState<
     "correct" | "wrong" | null
   >(null);
+  const [answerError, setAnswerError] = useState<string | null>(null);
 
   useEffect(() => {
     propsRef.current = props;
@@ -349,7 +353,7 @@ export function ArcadeRunnerGameplay(props: ArcadeRunnerGameplayProps) {
     const loop = () => {
       frameId = window.requestAnimationFrame(loop);
       const current = propsRef.current;
-      if (current.paused) {
+      if (current.paused || answerPendingRef.current) {
         renderer.render(scene, camera);
         return;
       }
@@ -434,49 +438,80 @@ export function ArcadeRunnerGameplay(props: ArcadeRunnerGameplayProps) {
         const laneIndex = player.position.x < 0 ? 0 : 1;
         const selectedOption = options[laneIndex];
         if (!question || !selectedOption) return;
+        answerPendingRef.current = true;
 
-        current.onAnswer(question, selectedOption);
-        const answerFeedback = selectedOption.correct;
-        if (answerFeedback !== null) {
-          const feedback = answerFeedback ? "correct" : "wrong";
-          player.userData.reaction = feedback;
-          player.userData.reactionStartedAt = elapsed;
-          player.userData.reactionUntil = elapsed + 0.65;
-          setAnswerFeedback(feedback);
-          schedule(() => setAnswerFeedback(null), 650);
-
-          const burst = new THREE.Group();
-          burst.position.set(player.position.x, 1.4, player.position.z);
-          burst.userData.expiresAt = elapsed + 0.65;
-          for (let particleIndex = 0; particleIndex < 14; particleIndex += 1) {
-            const particle = new THREE.Mesh(
-              new THREE.BoxGeometry(0.12, 0.12, 0.12),
-              new THREE.MeshBasicMaterial({
-                color: answerFeedback ? 0x86efac : 0xfca5a5,
-              }),
+        void (async () => {
+          let answerFeedback = selectedOption.correct;
+          try {
+            const resolvedAnswer = await current.onAnswer(
+              question,
+              selectedOption,
             );
-            particle.userData.velocity = new THREE.Vector3(
-              (Math.random() - 0.5) * 5,
-              Math.random() * 5 + 1,
-              (Math.random() - 0.5) * 2,
-            );
-            burst.add(particle);
+            if (
+              answerFeedback === null &&
+              typeof resolvedAnswer === "boolean"
+            ) {
+              answerFeedback = resolvedAnswer;
+            }
+          } catch (error) {
+            if (active) {
+              setAnswerError(
+                error instanceof Error
+                  ? error.message
+                  : "Jawaban belum dapat disimpan. Muat ulang quiz untuk mencoba lagi.",
+              );
+            }
+            return;
           }
-          scene.add(burst);
-          particleBursts.push(burst);
-          playTone(
-            answerFeedback ? 880 : 220,
-            answerFeedback ? 0.15 : 0.2,
-            answerFeedback ? "triangle" : "sawtooth",
-          );
-        }
+          if (!active) return;
 
-        const hasAnswerKey = options.some((option) => option.correct !== null);
-        if (hasAnswerKey) {
+          answerPendingRef.current = false;
+          setAnswerError(null);
+          if (answerFeedback !== null) {
+            const feedbackStartedAt = clock.getElapsedTime();
+            const feedback = answerFeedback ? "correct" : "wrong";
+            player.userData.reaction = feedback;
+            player.userData.reactionStartedAt = feedbackStartedAt;
+            player.userData.reactionUntil = feedbackStartedAt + 0.65;
+            setAnswerFeedback(feedback);
+            schedule(() => setAnswerFeedback(null), 650);
+
+            const burst = new THREE.Group();
+            burst.position.set(player.position.x, 1.4, player.position.z);
+            burst.userData.expiresAt = feedbackStartedAt + 0.65;
+            for (
+              let particleIndex = 0;
+              particleIndex < 14;
+              particleIndex += 1
+            ) {
+              const particle = new THREE.Mesh(
+                new THREE.BoxGeometry(0.12, 0.12, 0.12),
+                new THREE.MeshBasicMaterial({
+                  color: answerFeedback ? 0x86efac : 0xfca5a5,
+                }),
+              );
+              particle.userData.velocity = new THREE.Vector3(
+                (Math.random() - 0.5) * 5,
+                Math.random() * 5 + 1,
+                (Math.random() - 0.5) * 2,
+              );
+              burst.add(particle);
+            }
+            scene.add(burst);
+            particleBursts.push(burst);
+            playTone(
+              answerFeedback ? 880 : 220,
+              answerFeedback ? 0.15 : 0.2,
+              answerFeedback ? "triangle" : "sawtooth",
+            );
+          }
+
           gate.children.forEach((child) => {
             if (!(child instanceof THREE.Mesh)) return;
             const optionIndex = child.position.x < 0 ? 0 : 1;
-            const correctness = options[optionIndex]?.correct;
+            const correctness =
+              options[optionIndex]?.correct ??
+              (optionIndex === laneIndex ? answerFeedback : null);
             const color =
               correctness === true
                 ? 0x22c55e
@@ -485,37 +520,37 @@ export function ArcadeRunnerGameplay(props: ArcadeRunnerGameplayProps) {
                   : 0x6154e8;
             (child.material as THREE.MeshStandardMaterial).color.set(color);
           });
-        }
 
-        const text =
-          answerFeedback === true
-            ? "+100 BENAR!"
-            : answerFeedback === false
-              ? "SALAH!"
-              : "TERCATAT!";
-        const resultSprite = createArcadeTextSprite(text);
-        resultSprite.position.set(player.position.x, 2, 0);
-        scene.add(resultSprite);
-        schedule(() => {
-          scene.remove(resultSprite);
-          disposeSceneObject(resultSprite);
-        }, 1000);
+          const text =
+            answerFeedback === true
+              ? "+100 BENAR!"
+              : answerFeedback === false
+                ? "SALAH!"
+                : "TERCATAT!";
+          const resultSprite = createArcadeTextSprite(text);
+          resultSprite.position.set(player.position.x, 2, 0);
+          scene.add(resultSprite);
+          schedule(() => {
+            scene.remove(resultSprite);
+            disposeSceneObject(resultSprite);
+          }, 1000);
 
-        const nextQuestionIndex = questionIndex + 1;
-        questionIndexRef.current = nextQuestionIndex;
-        current.onQuestionIndexChange(nextQuestionIndex);
-        if (nextQuestionIndex >= current.questions.length) {
-          schedule(() => propsRef.current.onComplete(), 700);
-        } else {
-          spawnGate(nextQuestionIndex);
-        }
+          const nextQuestionIndex = questionIndex + 1;
+          questionIndexRef.current = nextQuestionIndex;
+          current.onQuestionIndexChange(nextQuestionIndex);
+          if (nextQuestionIndex >= current.questions.length) {
+            schedule(() => propsRef.current.onComplete(), 700);
+          } else {
+            spawnGate(nextQuestionIndex);
+          }
 
-        schedule(() => {
-          scene.remove(gate);
-          const gateIndex = gates.indexOf(gate);
-          if (gateIndex !== -1) gates.splice(gateIndex, 1);
-          disposeSceneObject(gate);
-        }, 650);
+          schedule(() => {
+            scene.remove(gate);
+            const gateIndex = gates.indexOf(gate);
+            if (gateIndex !== -1) gates.splice(gateIndex, 1);
+            disposeSceneObject(gate);
+          }, 650);
+        })();
       });
 
       renderer.render(scene, camera);
@@ -547,6 +582,11 @@ export function ArcadeRunnerGameplay(props: ArcadeRunnerGameplayProps) {
           aria-hidden="true"
           className={`arcade-screen-flash arcade-screen-flash-${answerFeedback}`}
         />
+      )}
+      {answerError && (
+        <p className="arcade-answer-error" role="alert">
+          {answerError}
+        </p>
       )}
       <div className="arcade-hud">
         <div className="arcade-qbanner">

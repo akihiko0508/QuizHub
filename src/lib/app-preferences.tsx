@@ -402,6 +402,10 @@ const translations: Record<string, string> = {
     "Arcade Quiz supports at most two answer choices per question. Remove extra choices before saving.",
   "Pilihan jawaban Arcade Quiz maksimal 40 karakter. Perpendek jawaban sebelum menyimpan.":
     "Arcade Quiz answers are limited to 40 characters. Shorten the answers before saving.",
+  "Pilihan hasil AI untuk Arcade Quiz harus tepat dua dan maksimal 40 karakter. Coba generate lagi.":
+    "Arcade Quiz AI choices must be exactly two and no longer than 40 characters. Generate again.",
+  "Jawaban belum dapat disimpan. Muat ulang quiz untuk mencoba lagi.":
+    "The answer could not be saved. Reload the quiz and try again.",
   "ID pengerjaan atau quiz tidak ditemukan.":
     "The attempt or quiz ID could not be found.",
   "Informasi keanggotaan classroom tidak dapat dimuat.":

@@ -440,6 +440,32 @@ export function QuizAttempt({
       });
   }
 
+  async function chooseRunnerAnswer(
+    questionId: string,
+    optionId: string,
+  ): Promise<boolean> {
+    setAnswers((current) => ({ ...current, [questionId]: optionId }));
+    setError(null);
+    const { data, error: saveError } = await supabase.rpc(
+      "save_manual_quiz_runner_answer_feedback",
+      {
+        p_attempt_id: attemptId,
+        p_question_id: questionId,
+        p_option_id: optionId,
+      },
+    );
+    if (saveError) {
+      setError(saveError.message);
+      throw new Error(saveError.message);
+    }
+    if (typeof data !== "boolean") {
+      const message = "Respons feedback jawaban tidak sesuai.";
+      setError(message);
+      throw new Error(message);
+    }
+    return data;
+  }
+
   if (loading) {
     return <LocalizedContent>{<p className="classroom-empty">Memuat sesi quiz...</p>}</LocalizedContent>;
   }
@@ -462,7 +488,7 @@ export function QuizAttempt({
     return (
       <LocalizedContent>{<HyperRunnerQuiz
         questions={attempt.questions}
-        onAnswer={chooseAnswer}
+        onAnswer={chooseRunnerAnswer}
         onSubmit={() => void submitAttempt()}
         title={attempt.title}
       />}</LocalizedContent>
